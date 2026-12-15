@@ -54,6 +54,7 @@
 <link rel="stylesheet" href="/static/interline.css?v=20261202il2">
 <link rel="stylesheet" href="/static/missions-refresh.css?v=20261201">
 <link rel="stylesheet" href="/static/group-flight.css?v=20261103b">
+<link rel="stylesheet" href="/static/scheduled.css?v=1">
 <link rel="stylesheet" href="/static/hoppie-center.css?v=1">
 </head>
 <body>
@@ -129,6 +130,7 @@
 
   <!-- ================= Missions ================= -->
   <section class="view" id="view-missions" hidden>
+    <div id="scheduledBoard" hidden></div>
     <div id="boardEmpty" hidden></div>
     <div id="missionBrowse">
     <div class="mb-heading"><div><h1>Where will you fly next?</h1><p>A quick sector, a different destination, or something worth making time for.</p></div><button type="button" id="boardHelp" class="btn ghost" onclick="openPilotGuide(S.board === 'training' ? 'checkride' : 'cargo')">Help me choose</button></div>

@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
-def exercise(browser, url, password, output):
+def exercise(browser, url, password, output, scheduled=None):
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     page.set_default_timeout(15000)
     errors = []
@@ -41,7 +41,7 @@ def exercise(browser, url, password, output):
         for hit in re.finditer(r"\b(?:PAC|Pagani|KCVG|PGI)\b", content):
             errors.append((name, content[hit.start()-20:hit.end()+20]))
         if output:
-            page.screenshot(path=output / (name + ".png"), animations="disabled")
+            page.screenshot(path=output / (name + ".png"), animations="disabled", full_page=bool(scheduled))
 
     try:
         page.goto(url)
@@ -53,6 +53,10 @@ def exercise(browser, url, password, output):
         page.fill("#si_pw", password)
         page.click("#signinForm button[type=submit]")
         capture("dashboard", "#pilotBriefing h1")
+        if scheduled:
+            scheduled(page, capture)
+            assert not errors
+            return
         for view, selector in [
             ("missions", "#boardEmpty h1"), ("fleet", "#fleetRoot h1"),
             ("fleetmgr", "#fleetMgrBody > *"), ("staff", "#staffBody > *"),
@@ -76,7 +80,7 @@ def exercise(browser, url, password, output):
     assert not errors
 
 
-def main():
+def main(scheduled=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
@@ -92,13 +96,17 @@ def main():
             input=f"{password}\n{password}\n")
         if result.exception:
             raise result.exception
+        if scheduled:
+            result = app.app.test_cli_runner().invoke(args=["init-round-trip", "--pilot-id", "DEV01"])
+            if result.exception:
+                raise result.exception
         logging.getLogger("werkzeug").setLevel(logging.ERROR)
         server = make_server("127.0.0.1", 0, app.app, threaded=True)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with sync_playwright() as p:
                 browser = p.chromium.launch()
-                exercise(browser, f"http://127.0.0.1:{server.server_port}", password, args.output)
+                exercise(browser, f"http://127.0.0.1:{server.server_port}", password, args.output, scheduled)
                 browser.close()
             with app.db() as con:
                 assert not con.execute("SELECT * FROM company_ledger").fetchall()
