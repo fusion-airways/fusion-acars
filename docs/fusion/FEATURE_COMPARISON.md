@@ -120,7 +120,7 @@ A02 | Route administration and import/export | Static routes, operational report
 A03 | Pilot administration and staff permissions | Staff, scoped roles, CEO | Roles and permissions | B admin tools | — | Keep default-deny and test scopes for new writes | RETAIN | P0 | I | S | P VP | 1
 A04 | Financial settings and administration | Rules, ledger and reports | Expense and finance controllers | SE fee options | F | Audit effective prices and protect prior reports | EXTEND | P1 | E11,R04 | M | E VE | 4
 A05 | NOTAMs and announcements | Site news, events, airspace rules | News | S NOTAMs | — | Add scoped, expiring simulation notices if needed | EXTEND | P2 | D04 | M | P VP | 4+
-A06 | Discord integration | Bot, webhook, staging gate | Notification integration documented by B | B custom webhooks | — | Require separate credentials, privacy review and explicit enablement | DEFER | P3 | A03 | M | O VP | 5+
+A06 | Discord integration | Bot, webhook, staging gate | PIREP webhook broadcasts | B custom webhooks | — | Require separate credentials, privacy review and explicit enablement | DEFER | P3 | A03 | M | O VP | 5+
 A07 | Administrative reporting | Staff overview, network dashboard | Admin dashboard and finance | B statistics | — | Add unserved departures, denied loads and settlement exceptions | EXTEND | P2 | E09,Q01 | M | U,E VT,VE | 4+
 U01 | Fleet and subfleet navigation | Fleet and tail drill-down | Aircraft and subfleet admin | B grouped detail | — | Place configuration, location and next availability beside each tail | EXTEND | P1 | F03 | M | U VF | 2
 U02 | Airport and hub information | Stations and guides | Airport detail | B hubs, A coverage | — | Distinguish catalog, served stations and bases, show departures | EXTEND | P1 | D04 | S | U,I VT | 2

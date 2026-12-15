@@ -1,7 +1,7 @@
 # Reference platforms and source register
 
 Assessment for owner review, 14 December 2026. These are sources for requirements.
-The operating system of record remains the Fusion fork of PAC-ACARS.
+PAC-ACARS remains the operational foundation for Fusion.
 See the [comparison](FEATURE_COMPARISON.md) and [proposed model](PASSENGER_OPERATIONS_CONCEPT.md).
 
 ## Evidence and license boundaries
@@ -49,7 +49,7 @@ models to `app/Models`.
 | VR | V FareService, Admin/FareController.php, Flight and Subfleet fare relations. Base price, cost, capacity, overrides and reconciliation. |
 | VS | V Flight, Airport, Bid and Acars models, BidService, FlightService, ImportExport/FlightImporter.php. Day mask, effective interval, route legs, eligibility and bid lifecycle. |
 | VE | V Finance/PirepFinanceService.php, RecurringFinanceService.php in that directory, FinanceService, Expense, Journal and Admin Finance controller. Event hooks, fares, fuel, handling, pilot pay, postings. |
-| VP | V User, Rank, Award, News, Role, Permission, Pirep and Event models, corresponding admin controllers, ImportService and ExportService. |
+| VP | V User, Rank, Award, News, Role, Permission, Pirep and Event models, corresponding admin controllers, ImportService, ExportService and `app/Notifications/Messages/Broadcast/PirepFiled.php`. |
 | VT | V `resources/views/layouts/beta/` flights, dashboard, livemap, airports, pireps and Admin controller index. |
 | B | Basic README features, Models/DB_Spec.php and DB_Tech.php, Services/DB_FleetServices.php, DB_FlightServices.php, DB_StatServices.php and PIREP listeners. |
 | S | Special README maintenance, expenses, income and assignments, Models/DS_Maintenance.php, DS_Assignment.php, DS_Notam.php, DS_Tour.php, Services/DS_MaintenanceServices.php and Listeners/Gen_Maintenance.php. |
