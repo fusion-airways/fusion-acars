@@ -235,6 +235,7 @@ def init(ctx):
     identity = C.get("identity")
     if identity:
         TOURS, ROTATIONS = [], []
+        BADGES[:] = [b for b in BADGES if not b[0].startswith("tour_")]
         HOME_BASE = CHECKRIDE_ID = ""
         DEFAULT_SITE = {k: False if isinstance(v, bool) else "" for k, v in DEFAULT_SITE.items()}
         DEFAULT_SITE.update(contact_email=identity["contact"], letters_from=identity["acars_company"],
@@ -609,6 +610,8 @@ def _pay_pirep(pirep_id):
         if con.execute("SELECT 1 FROM wallet WHERE pirep_id=? AND kind IN ('flight_pay','profit_share')", (pirep_id,)).fetchone():
             return None
         d = json.loads(r["detail"] or "{}")
+        if d.get("departure_id"):
+            return None  # The operational demonstration has no commercial or pilot settlement.
         if d.get("training") and r["category"] not in ("Checkride", "Type checkride"):
             return None
         rank = d.get("pilot_rank") or career(r["pilot_id"], con)["rank"]
@@ -650,6 +653,7 @@ def backpay():
     """Pays any accepted PIREP that hasn't been paid yet (e.g. flights filed before pay existed). Safe to run repeatedly."""
     with C["db"]() as con:
         ids = [r[0] for r in con.execute("""SELECT p.id FROM pireps p WHERE p.demo=0 AND p.review_status='Accepted'
+            AND (p.category IS NULL OR p.category!='Scheduled passenger')
             AND NOT EXISTS (SELECT 1 FROM wallet w WHERE w.pirep_id=p.id AND w.kind='flight_pay') ORDER BY p.filed_at""")]
     return [pay_pirep(i) for i in ids]
 
@@ -2221,6 +2225,11 @@ def claim_airframe(con, reg, aircraft, origin, status="Available"):
 
 def release_airframe(con, reg):
     if reg and not airframe_has_booking(con, reg):
+        if C.get("identity"):
+            row = con.execute("SELECT asset_id FROM airframes WHERE reg=?", (reg,)).fetchone()
+            if row and blocking_airframe_writeup(con, row[0]):
+                con.execute("UPDATE airframes SET status='Maintenance', updated=? WHERE reg=? AND status='Booked'", (time.time(), reg))
+                return
         con.execute("UPDATE airframes SET status='Available', updated=? WHERE reg=? AND status='Booked'", (time.time(), reg))
 
 
@@ -4231,6 +4240,9 @@ def staff_airframe_save():
     with C["db"]() as con:
         con.execute("BEGIN IMMEDIATE")
         old = con.execute("SELECT * FROM airframes WHERE reg=?", (reg,)).fetchone()
+        if C.get("identity") and (typ == "B738P" or (old and old["subfleet"])):
+            if not old or old["type"] != typ:
+                return jsonify(error="Add or assign passenger aircraft in the scheduled fleet."), 409
         if old and (old["status"] == "Booked" or airframe_has_booking(con, reg)):
             return jsonify({"error": f"{reg} is booked on a flight. Finish or cancel that flight first."}), 409
         if old:
