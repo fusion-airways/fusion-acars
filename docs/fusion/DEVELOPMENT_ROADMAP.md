@@ -1,11 +1,32 @@
 # Fusion Airways development roadmap
 
-**Owner review draft, 14 December 2026.** Only Phase 0 is authorized. All later
-phases are recommendations. The [assessment](PHASE_0_ASSESSMENT.md) records
+**Owner review draft, 14 December 2026.** Phase 0 is accepted. Phase 1
+initialization and the comparison are authorized and submitted for review.
+All later phases remain proposals. The [assessment](PHASE_0_ASSESSMENT.md) records
 observations and unresolved checks at the common baseline. Use the
 [upstream strategy](UPSTREAM_STRATEGY.md) before each increment.
 
-## First decision and smallest useful change
+## Phase 1 review gate
+
+Review [evidence](PHASE_1_IMPLEMENTATION.md), the
+[configuration](AIRLINE_CONFIGURATION.md), [comparison](FEATURE_COMPARISON.md)
+and [operational concept](PASSENGER_OPERATIONS_CONCEPT.md). Accept or revise
+the CLI-only bootstrap, private runtime location, placeholder numbering,
+opening terms and disabled-service boundary. Keep deployment closed while
+the smoke, readiness, rights and operator-specific client issues remain.
+Rerun both CI groups on each accepted upstream change.
+
+**Suggested Phase 2 boundary.** One verified variant, one eligibility group,
+one persistent aircraft, two approved airports, two dated legs and a human
+round trip. Require no double claim, a release on cancellation, serviceability
+revalidation, UTC and local day handling, and correct history after restart.
+Keep fare rules, cabin capacity, manifests, commercial settlement, MEL and
+automated execution outside this increment. F01–F10, D01–D08 and X01–X04
+in the matrix distinguish the minimum from later refinements. Recheck
+[issue 173](https://github.com/joemcf09/pac-acars/issues/173) before changing
+booking or system records. Do not implement it as a dependency.
+
+## Original Phase 0 proposal retained for traceability
 
 Approve an **opt-in independent installation** before passenger work. Decide who
 provisions the first administrator, the display name, pilot and flight prefixes,
@@ -40,7 +61,7 @@ increment. Stop for review with both CI groups, prior failures and new results.
 | Phase | Change after approval | Evidence required to advance |
 |---|---|---|
 | 0. Baseline | Inventory, isolated installation, inherited tests, risks, owner review. | Recorded SHA and results, no application edits. Owner accepts open findings or requests more investigation. |
-| 1. Independence | First increment above, then separate passes over identity, assets, messages and client defaults. Add owner-approved, synthetic reference fixtures. | Cold and repeat start, no cross-operator settings, smoke and browser checks, review of outbound URLs and asset rights. |
+| 1. Independence | Opt-in profile, reference separation, secure local bootstrap, empty views, integration safeguards and static comparison. Defer full client and document branding. | Cold and repeat start, no cross-operator settings, smoke and browser checks, review of outbound URLs and asset rights. |
 | 2. Human-operated service | A single approved aircraft type, persistent tail, two stations, one dated sector and return, explicit times and operating days. Use current SQLite claim and release logic. | Two pilots cannot take the same departure or tail. Cancellation frees both. Next day is independent. Arrival determines the return tail's availability. Test overnight dates and disruption. |
 | 3. Passenger dispatch | Single cabin, one fare, capped synthetic reservations, boarded manifest, bags, usable payload and reviewed performance inputs. Branch the existing dispatch and signature paths by service type. | No overselling, no freight entries for passengers. Capacity, mass and release revision checks pass. Booking, cancellation, rebooking and charter regressions are covered. |
 | 4. MVP closeout | File human flights using the existing recorder and review flow. Settle fare revenue and costs, tail movement, maintenance, pilot pay and reporting. | Demonstrate a full return trip, retry, rejected report and diversion. Reconcile balances and utilization once. Owner accepts offline demo, then separately verifies each intended simulator/client combination. |
@@ -53,9 +74,10 @@ automated crews and full MEL parity can wait. A basic maintenance hold cannot wa
 
 ## Future phpVMS boundaries
 
-Only the owner's description of existing fare and MEL capabilities was used.
-No phpVMS repository, schema, API, code or credentials were accessed. Request
-authorization and examples of expected decisions before any comparison or import.
+Phase 0 used the owner's description only. Phase 1 added a static assessment
+of [v7.0.13 and four Disposable repositories](REFERENCE_PLATFORMS.md).
+Fusion's own modules remain unavailable. Request permitted source snapshots
+and synthetic decisions before evaluating their behavior or any import.
 
 - **Fares.** Establish effective dates, market and cabin, currency, amount,
   conditions and refunds as business requirements. Price a dated departure,
