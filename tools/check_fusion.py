@@ -3,6 +3,7 @@ import argparse
 import logging
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import sys
@@ -35,7 +36,10 @@ def exercise(browser, url, password, output):
     def capture(name, selector):
         page.locator(selector).first.wait_for()
         page.wait_for_load_state("networkidle")
-        print(name, " ".join(page.locator("body").inner_text().split())[:380], flush=True)
+        content = " ".join(page.locator("body").inner_text().split())
+        print(name, content[:100], flush=True)
+        for hit in re.finditer(r"\b(?:PAC|Pagani|KCVG|PGI)\b", content):
+            errors.append((name, content[hit.start()-20:hit.end()+20]))
         if output:
             page.screenshot(path=output / (name + ".png"), animations="disabled")
 

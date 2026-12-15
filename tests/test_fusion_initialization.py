@@ -77,12 +77,16 @@ def fresh(a):
     for endpoint in ("bootstrap va/home pilot/dashboard jobs va/config va/board fleet staff/fleet-types airframes "
                      "staff/airframes stations maintenance live staff/overview staff/ceo finance cargo/overview "
                      "cargo/stations cargo/shipments staff/cargo-stock staff/hoppie/stations staff/hoppie/audit "
-                     "ratings public/network").split():
+                     "ratings public/network crew-rest").split():
         response = c.get("/api/" + endpoint)
         assert response.status_code == 200, endpoint
         value = response.json
         if isinstance(value, dict):
             assert not value.get("partial"), endpoint
+        if endpoint == "crew-rest":
+            assert value["hq"] is None
+        if endpoint == "staff/ceo":
+            assert not value["hubs"] and "PAC" not in value["letter"]["draft"]
         if endpoint == "bootstrap":
             assert not any(value[k] for k in ("hubs", "routes", "airframes", "missions", "tours", "booking", "partners"))
         if endpoint in ("jobs", "airframes", "stations"):
