@@ -1,3 +1,50 @@
+# Fusion Airways development instructions
+
+Fusion is the authorized passenger simulation fork of Joseph Pagani's PAC-ACARS.
+Our goal is an independent airline with human pilots, persistent aircraft and scheduled
+services. Phase 0 establishes evidence only. Read [the assessment](docs/fusion/PHASE_0_ASSESSMENT.md),
+[roadmap](docs/fusion/DEVELOPMENT_ROADMAP.md) and [upstream strategy](docs/fusion/UPSTREAM_STRATEGY.md).
+Get project owner approval for the next increment before implementation.
+
+## Rules for this fork
+
+- Keep Python, Flask, SQLite, the existing JavaScript bundle and desktop client.
+  Preserve working behavior, attribution, notices and applicable licenses. Scope each
+  change to a specific requirement and prove the existing and new paths separately.
+  Architectural rewrites, platform changes, broad renaming and speculative interfaces
+  require separate approval. No passenger conversion, automation or phpVMS imports
+  are authorized by the assessment.
+- Check status, root, remotes and branch first. Protect local edits. Use a dedicated
+  branch from verified Fusion main, explicit staged paths and reviewable commits.
+  Origin is fusion-airways/fusion-acars. Treat joemcf09/pac-acars as read-only
+  upstream. Fetch and compare before selecting fixes. Stop on unexpected divergence.
+  No destructive synchronization, automatic upstream integration, remote publication,
+  PR creation, merges, deployments or releases without appropriate owner authorization.
+- Use a separate environment and pre-created PAC_DATA_DIR outside the checkout.
+  Never copy live settings, pilot data, keys, integrations or accounts. Keep credentials,
+  runtime state, private config and logs out of Git. Bind only to loopback, use
+  PAC_STAGING=1 for development and enforce network isolation independently. Leave
+  external services off, including Hoppie, Bridge, mail, Discord and flight networks.
+  Use synthetic fixtures and local mocks. Do not run PAC deployment or data refresh
+  instructions on Fusion infrastructure. Do not redistribute third-party material.
+- Establish a baseline before substantive edits. Run focused tests, then both CI
+  groups in fresh disposable source copies with no external network. Several scripts
+  remove files under data/ or acars_client/ even with PAC_DATA_DIR set. Never aim them
+  at a working install. See the assessment for exact commands and known failures.
+  Record versions, fixture conditions, failures, skips and reruns. Never weaken checks
+  or alter behavior just to obtain a pass.
+- Preserve transaction boundaries, stable aircraft identities, booking exclusivity,
+  repeat-safe filing and accounting. Test conflicts, cancellation, retries, permissions
+  and migration from both empty and populated synthetic stores where applicable.
+  All flight work is for simulation. Separate offline results from simulator acceptance
+  and document simulator versions, plugins, telemetry and outstanding owner checks.
+
+The original PAC handoff follows intact for context, engineering guidance and
+attribution. Its deployment, publishing, contact and live-service procedures describe
+PAC only. They grant no authority to operate PAC or publish Fusion changes.
+
+---
+
 # PAC: working notes for coding agents
 
 Handoff written 4 Dec 2026. It describes how Joe (Joseph Pagani, PAC0001, founder of Pagani Air Cargo) has been working with
