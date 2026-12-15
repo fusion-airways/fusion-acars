@@ -3,11 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- operator:metadata -->
 <title>Track a shipment · Pagani Air Cargo</title>
 <meta name="description" content="Track a Pagani Air Cargo air waybill: where the shipment is now and every flight it has taken.">
 <meta property="og:title" content="Track a shipment · Pagani Air Cargo">
 <meta property="og:image" content="/static/pac-share.jpg">
 <link rel="icon" href="/static/favicon.png">
+<!-- /operator -->
 <link rel="stylesheet" href="/static/fonts/fonts.css">
 <style>
 :root{--red:#C80000;--red-deep:#9A0000;--red-wash:#FBEAEA;--ink:#1E2126;--steel:#5E6470;--line:#D9DCE1;--paper:#F3F4F6;--white:#fff;
@@ -65,15 +67,19 @@ header .hdr-nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}header .hd
 <body>
 <script>if(window.self!==window.top||/[?&]embed=1/.test(location.search))document.documentElement.classList.add("pac-embed")</script>
 <style>.pac-embed body>header{display:none}</style>
+<!-- operator:cargohead -->
 <header><a href="/" class="hdr-home" aria-label="PAC home"><img src="/static/pac-wordmark-white.png" alt="PAC"></a><span>Cargo tracking</span><nav class="hdr-nav"><a href="/#home" onclick="if(document.referrer.indexOf(location.host)>-1&&history.length>1){history.back();return false}">← Back to PAC</a><a href="/#missions">Missions</a><a href="/network">Network</a><a href="/track">Track a shipment</a></nav></header>
+<!-- /operator -->
 <main>
+<!-- operator:illustration -->
   <figure style="margin:0 0 18px"><img src="/static/illustrations/ill-ramp-gse.webp" alt="PAC containers, pallet dollies and loaders on the cargo ramp" style="display:block;width:100%;height:200px;object-fit:cover;object-position:50% 50%;border-radius:6px"><figcaption style="font-size:12px;color:var(--steel);margin-top:6px">Illustration</figcaption></figure>
+<!-- /operator -->
   <h1>Track a shipment</h1>
-  <p class="lede">Enter a PAC air waybill number to see where the shipment is and every flight it has taken.</p>
+  <p class="lede">Enter an air waybill number to see where the shipment is and every flight it has taken.</p>
   <form id="f"><input id="q" placeholder="901-10000123" autocomplete="off" inputmode="numeric" aria-label="Air waybill number"><button>Track</button></form>
   <div id="out"></div>
   <p class="legend" id="legend"></p>
-  <p class="fine">Pagani Air Cargo is a virtual airline for flight simulation. Shipments, shippers and consignees are simulated. Times are UTC.</p>
+  <p class="fine">For flight simulation only. Shipments, shippers and consignees are simulated. Times are UTC.</p>
 </main>
 <script>
 const CODES={RCS:"Received from shipper",BKD:"Booked on flight",DEP:"Departed",ARR:"Arrived",RCF:"Received from flight",DLV:"Delivered",DIS:"Discrepancy"};
@@ -84,10 +90,10 @@ $("#legend").innerHTML=Object.entries(CODES).map(([k,v])=>`<span><code>${k}</cod
 function norm(s){const d=String(s).replace(/\D/g,"");return d.length===11?d.slice(0,3)+"-"+d.slice(3):null}
 async function track(awb,push){
   const n=norm(awb);const out=$("#out");
-  if(!n){out.innerHTML=`<div class="msg">PAC air waybill numbers have 11 digits, like 901-10000123.</div>`;return}
+  if(!n){out.innerHTML=`<div class="msg">Air waybill numbers have 11 digits, like 901-10000123.</div>`;return}
   $("#q").value=n;if(push)history.pushState(null,"","/track/"+n);
   out.innerHTML=`<p class="lede" style="margin-top:18px">Looking up ${n}…</p>`;
-  let r,j;try{r=await fetch("/api/public/track/"+n);j=await r.json()}catch(e){out.innerHTML=`<div class="msg">Couldn't reach PAC. Try again in a moment.</div>`;return}
+  let r,j;try{r=await fetch("/api/public/track/"+n);j=await r.json()}catch(e){out.innerHTML=`<div class="msg">Couldn't reach the airline. Try again in a moment.</div>`;return}
   if(!r.ok){out.innerHTML=`<div class="msg">${esc(j.error||"Not found.")}</div>`;return}
   const P=j.places||{},city=c=>esc(P[c]||c);
   const cls=/DELIVERED/.test(j.status)?"done":/EXCEPTION|WITHDRAWN/.test(j.status)?"bad":"";

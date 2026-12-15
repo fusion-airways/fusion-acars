@@ -413,7 +413,7 @@ async function loadStations() {
   const root = $("#stationsRoot");
   if (S.stationIcao) return loadStation(S.stationIcao);
   let list; try { list = S.stationList || (S.stationList = await api("/api/stations")); } catch (e) { root.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
-  root.innerHTML = `<div class="profile-bar"><h1>Stations</h1><span class="muted">${list.length} airports in PAC's network. KCVG has a full station guide.</span></div>
+  root.innerHTML = `<div class="profile-bar"><h1>Stations</h1><span class="muted">${AIRLINE ? (list.length ? list.length + " airports in the network" : "No hubs or routes configured.") : `${list.length} airports in PAC's network. KCVG has a full station guide.`}</span></div>
     <input id="stSearch" class="st-search" placeholder="Search by ICAO, city or airport name" aria-label="Search stations">
     <div class="st-grid" id="stGrid"></div>`;
   const draw = q => {
@@ -434,7 +434,7 @@ async function loadCargo() {
   const root = $("#cargoRoot");
   if (!root) return;
   S.cargoView = S.cargoView || "waiting";
-  root.innerHTML = `<div class="profile-bar"><h1>Cargo inventory</h1><span class="muted">Every PAC shipment keeps its air waybill from first pickup to final delivery, across pilots and flights. <a href="#cargoguide" onclick="show('cargoguide');return false">How cargo works →</a></span></div>
+  root.innerHTML = `<div class="profile-bar"><h1>Cargo inventory</h1><span class="muted">Every ${esc(AIRLINE?.short_name || "PAC")} shipment keeps its air waybill from first pickup to final delivery, across pilots and flights. <a href="#cargoguide" onclick="show('cargoguide');return false">How cargo works →</a></span></div>
     <div class="cgo-tabs" role="tablist" aria-label="Cargo inventory sections">
       <button type="button" role="tab" data-cgo-tab="waiting">Freight waiting</button>
       <button type="button" role="tab" data-cgo-tab="shipments">All shipments</button>

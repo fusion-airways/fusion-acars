@@ -188,6 +188,15 @@ function tripsPanel() {
 }
 
 function renderMissions() {
+  if (AIRLINE) {
+    const empty = !S.routes.length && !S.airframes.length && !S.missions.length;
+    $("#boardEmpty").hidden = !empty;
+    $("#missionBrowse").hidden = empty;
+    if (empty) {
+      $("#boardEmpty").innerHTML = operatorPanel("Flight board", "No scheduled routes or missions are available.");
+      return;
+    }
+  }
   const training = S.board === "training";
   if (!training && S.me?.id && !S.laneMap) loadLanes().then(() => { if (!$("#view-missions")?.hidden) renderMissions(); });
   if (!training) loadFeaturedShipment();

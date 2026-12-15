@@ -8,7 +8,7 @@ function applyCore(d) {
   if (d.hubs) S.hubs = d.hubs;
   if (d.routes) S.routes = d.routes;
   Object.assign(S, { airframes: d.airframes || [], tourLegs: d.tour_legs || [], tours: d.tours || [], featured: d.featured || [],
-    activeEvents: d.active_events || [], career: d.career || {}, ranks: d.ranks || [], checkrideId: d.checkride_id || "PAC001",
+    activeEvents: d.active_events || [], career: d.career || {}, ranks: d.ranks || [], checkrideId: d.checkride_id ?? "PAC001",
     tourDone: Object.fromEntries(Object.entries(d.tour_progress || {}).map(([k, v]) => [k, v.next])),
     rotations: d.rotations || [], rotationProgress: d.rotation_progress || {},
     rotationNext: Object.fromEntries(Object.entries(d.rotation_progress || {}).map(([k, v]) => [k, v.next])) });
@@ -223,6 +223,13 @@ function tickClock() {
 /* ================= Home ================= */
 let homeLoadPending = null;
 function loadHome() {
+  if (AIRLINE) {
+    $("#homeRoot").innerHTML = operatorPanel("Flight operations",
+      S.me ? "Review your flight briefing and check the board for departures." : "Sign in with your pilot account to access the flight board, fleet and operational reports.",
+      `<button class="btn" onclick="${S.me ? "show('dashboard')" : "openSignIn()"}">${S.me ? "Dashboard" : "Sign in"}</button>
+       <p class="muted" style="margin:26px 0 0">${esc(AIRLINE.contact)}</p>`);
+    return;
+  }
   if (homeLoadPending) return homeLoadPending;
   homeLoadPending = (async () => {
     try {
@@ -690,7 +697,7 @@ function renderCareer(c) {
 }
 
 /* ================= Footer, privacy policy and consent notice ================= */
-const contactEmail = () => S.home?.site?.contact_email || "ops@pac-va.com";
+const contactEmail = () => AIRLINE ? AIRLINE.contact : S.home?.site?.contact_email || "ops@pac-va.com";
 function siteFooter(site) {
   const mail = esc(site?.contact_email || contactEmail()), discord = site?.discord_invite;
   const year = new Date().getFullYear();
@@ -791,6 +798,8 @@ function consentNotice() {
   bar.id = "consentBar"; bar.className = "consent-bar"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", "Privacy notice");
   bar.innerHTML = `<p><b>Your privacy.</b> PAC uses one essential cookie to keep you signed in and saves your preferences on this device. No advertising or tracking: page visits are only counted anonymously. By continuing, you agree to this and to how we handle your information in our <a href="#privacy" onclick="show('privacy');return false">privacy policy</a>.</p>
     <div class="row"><button type="button" class="btn small" id="consentOk">OK</button><button type="button" class="btn ghost small" onclick="show('privacy')">Read the policy</button></div>`;
+  if (AIRLINE) bar.innerHTML = `<p>Signing in uses a session cookie. Your display preferences are saved on this device.</p>
+    <button type="button" class="btn small" id="consentOk">OK</button>`;
   document.body.append(bar);
   $("#consentOk").onclick = () => { try { localStorage.setItem("pac-consent", "1"); } catch (e) { /* private window */ } bar.remove(); };
 }
