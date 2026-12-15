@@ -13,6 +13,7 @@ function gcnm(a, b) {
     S.me = a.pilot; S.authPilot = a.pilot; S.setupNeeded = a.setup_needed;
     applyAuth();
     if (AIRLINE) {
+      $("[data-view=missions]").textContent = "Flights";
       $("#signinDlg h2").textContent = `Sign in to ${AIRLINE.short_name}`;
       $("#si_id").placeholder = "Pilot ID";
       if (a.setup_needed) {

@@ -189,7 +189,11 @@ function tripsPanel() {
 
 function renderMissions() {
   if (AIRLINE) {
-    const empty = !S.routes.length && !S.airframes.length && !S.missions.length;
+    const empty = !S.routes.length && !S.missions.length;
+    if (empty && !$("#scheduledBoard").hidden) {
+      $("#boardEmpty").hidden = $("#missionBrowse").hidden = true;
+      return;
+    }
     $("#boardEmpty").hidden = !empty;
     $("#missionBrowse").hidden = empty;
     if (empty) {

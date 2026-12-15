@@ -1,10 +1,17 @@
 # Passenger operations concept
 
-**Proposal for review only.** The first useful milestone is a human pilot
-taking a known aircraft from its actual location to a dated destination and
-bringing it back. Add commercial passengers once that round trip can survive
-cancellation, delay and restart. The [matrix](FEATURE_COMPARISON.md) maps the
-proposals to evidence. No passenger, MEL or automation behavior ships here.
+**Phase 2 covers the human operational path.** The [round trip](DEMONSTRATION_SCENARIO.md)
+uses a real booking transaction, a dated service snapshot, a persistent
+aircraft and synthetic recorder data. The [fleet](FLEET_MANAGEMENT.md)
+and [schedule](SCHEDULED_SERVICES.md) guides describe current behavior.
+The [matrix](FEATURE_COMPARISON.md) identifies the verified subset.
+
+A pilot reserves the departure and aircraft. A future cabin layout can be
+effective for the assigned asset, with seats, products, demand, customer
+itineraries, manifests, bags and belly freight tied to the appropriate
+departure and release revision. Changing a pilot must never sell, remove
+or reprice a seat. These commercial concepts, MEL and automated operations
+remain proposals. No ticket or freight revenue accrues on the human demo.
 
 ## Decisions and operating boundaries
 

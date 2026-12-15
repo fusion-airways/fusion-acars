@@ -1,12 +1,11 @@
 # Fusion Airways development roadmap
 
-**Owner review draft, 14 December 2026.** Phase 0 is accepted. Phase 1
-initialization and the comparison are authorized and submitted for review.
-All later phases remain proposals. The [assessment](PHASE_0_ASSESSMENT.md) records
+**Owner review draft, 15 December 2026.** Phases 0 and 1 are merged.
+Phase 2 is implemented for offline review. Later phases remain proposals. The [assessment](PHASE_0_ASSESSMENT.md) records
 observations and unresolved checks at the common baseline. Use the
 [upstream strategy](UPSTREAM_STRATEGY.md) before each increment.
 
-## Phase 1 review gate
+## Inherited release gates
 
 Review [evidence](PHASE_1_IMPLEMENTATION.md), the
 [configuration](AIRLINE_CONFIGURATION.md), [comparison](FEATURE_COMPARISON.md)
@@ -16,15 +15,21 @@ opening terms and disabled-service boundary. Keep deployment closed while
 the smoke, readiness, rights and operator-specific client issues remain.
 Rerun both CI groups on each accepted upstream change.
 
-**Suggested Phase 2 boundary.** One verified variant, one eligibility group,
-one persistent aircraft, two approved airports, two dated legs and a human
-round trip. Require no double claim, a release on cancellation, serviceability
-revalidation, UTC and local day handling, and correct history after restart.
-Keep fare rules, cabin capacity, manifests, commercial settlement, MEL and
-automated execution outside this increment. F01–F10, D01–D08 and X01–X04
-in the matrix distinguish the minimum from later refinements. Recheck
-[issue 173](https://github.com/joemcf09/pac-acars/issues/173) before changing
-booking or system records. Do not implement it as a dependency.
+## Phase 2 acceptance and proposed next decision
+
+Review the [implementation and results](PHASE_2_IMPLEMENTATION.md) and
+repeat the [isolated round trip](DEMONSTRATION_SCENARIO.md). Confirm the
+B738P reference and provisional assumptions, single-group eligibility,
+one live aircraft hold, publication and revision rules, restrictions on
+starts, release and restart recovery. Human PIREP filing and movement are
+already exercised here. The commercial closeout below remains future work.
+
+Before Phase 3, approve a single cabin and effective layout version,
+seat and mass limits, bag assumptions, a distinct customer inventory and
+release revision rules. Decide how to test addon weights and how cancellation
+will affect customers. Keep revenue, MEL, automation and deployment under
+separate decisions. Recheck [issue 173](https://github.com/joemcf09/pac-acars/issues/173)
+before any change to system records or booking priority.
 
 ## Original Phase 0 proposal retained for traceability
 

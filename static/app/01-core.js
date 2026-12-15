@@ -108,7 +108,7 @@ function show(view) {
   if (view === "crewplans") loadCrewPlans();
   if (view === "groupflight") loadGroupFlight();
   scrollTo({ top: 0 });
-  if (view === "missions") { renderPilotStrip(); renderMissions(); refreshCore().then(() => { if (!$("#view-missions").hidden) renderMissions(); }); }
+  if (view === "missions") { if (AIRLINE && S.me) loadScheduled($("#scheduledBoard")); renderPilotStrip(); renderMissions(); refreshCore().then(() => { if (!$("#view-missions").hidden) renderMissions(); }); }
   location.hash = view === "career" ? "career/" + (S.careerSection || "overview") : view === "pilots" && S.pilotOpen ? "pilots/" + S.pilotOpen : view;
   usageView(view);
 }

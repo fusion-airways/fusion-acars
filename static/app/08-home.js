@@ -54,6 +54,7 @@ function needsSignature(b) {
   return !!b && !b.legacy_release && !b.signed && (b.dispatch?.version || 1) >= 2 && (b.release_required ?? (S.settings?.require_release_signature !== false));
 }
 function paperNote(b) {
+  if (b?.departure_id) return `<button class="btn" onclick="show('missions')">Review scheduled release</button>`;
   if (!b || (b.dispatch?.version || 1) < 2) return "";
   const signed = !!b.signed, required = needsSignature(b);
   const heading = signed ? "Release signed — ready for ACARS" : b.release_amended ? "Flight plan changed — review and sign again" : "Release unsigned — action required";

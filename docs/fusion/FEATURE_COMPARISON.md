@@ -5,8 +5,8 @@ Add a dated service before pricing a seat. A persistent pool of customers is a
 later design choice. A load factor can generate a plausible payload for one
 flight but cannot explain who was left behind when a flight was cancelled.
 
-This is a requirements assessment. Only independent initialization has been
-implemented. Read the [pinned source register](REFERENCE_PLATFORMS.md) for V,
+The original matrix records the starting assessment. The Phase 2 table below
+updates dispositions for the implemented subset. Read the [pinned source register](REFERENCE_PLATFORMS.md) for V,
 B, S, SE, T and A. V means phpVMS **7.0.13**. In the Disposable column,
 letters identify the specific source. A dash means no additional supporting
 evidence identified, never proof of absence. The Fusion column uses F and M
@@ -36,6 +36,21 @@ later phase. RETAIN keeps the current capability, EXTEND adds scope, ADAPT
 changes cargo behavior, NEW is distinct work, DEFER postpones a useful idea,
 EXCLUDE rejects it, UNVERIFIED needs evidence. The gap and recommendation
 share one column. Dependencies name prerequisites, not new services.
+
+## Phase 2 dispositions for owner review
+
+These entries supersede the corresponding recommendations only for the stated
+scope. All other decisions remain as assessed. See [test evidence](PHASE_2_IMPLEMENTATION.md).
+
+IDs | Decision in this implementation | Remaining boundary
+---|---|---
+F01, F03–F05 | Extended the catalog with B738P and active subfleets | One sourced passenger weight set, provisional performance
+F02, F09, F10 | Retained stable asset, ownership, position and custody | No passenger market or acquisition terms
+F06 | Added optional versioned addon identification and weight notes | F07 SimBrief and simulator verification remain open
+F08, D03, D06 | Extended the human claim with group and dated departure checks | One live hold per asset and pilot
+D01, D02, P01 | Added staff publication, UTC occurrences, weekdays, date limits and searchable board | Manual publication, small fleet
+D07, D08 | Retained signature and recording, added distinct pilot release and dated cancellation | Offline recording only, no displaced customers
+X01, X03, X04 | Retained movements and defects, repeated restrictions before start | No MEL decisions, inspection forecasting or automated recovery
 
 ## Fleet, capacity and dispatch
 

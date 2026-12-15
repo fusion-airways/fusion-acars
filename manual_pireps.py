@@ -77,6 +77,8 @@ def complete(con, r):
     out = {'cargo': 0, 'booking_closed': False, 'aircraft_moved': False, 'pilot_moved': False}
     row = con.execute('SELECT data FROM bookings WHERE pilot_id=?', (pilot,)).fetchone()
     booking = json.loads(row['data']) if row else None
+    if (booking or {}).get('departure_id'):
+        return out  # Only recorded filing may close a scheduled departure.
     m = (booking or {}).get('mission') or {}
     matches = (booking and (m.get('origin') or {}).get('icao') == dep and (m.get('destination') or {}).get('icao') == arr
                and booking.get('flight_number') == r['flight_number'] and booking.get('aircraft') == r['aircraft']

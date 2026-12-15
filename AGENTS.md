@@ -2,13 +2,28 @@
 
 Fusion is the authorized passenger simulation fork of Joseph Pagani's PAC-ACARS.
 Our goal is an independent airline with human pilots, persistent aircraft and scheduled
-services. Phase 0 is the accepted baseline. Phase 1 covers independent
-initialization and a read-only reference assessment. Read [the assessment](docs/fusion/PHASE_0_ASSESSMENT.md),
+services. The accepted baseline includes Phase 1 independent initialization.
+Phase 2 adds scheduled human operations for owner review. Read [the assessment](docs/fusion/PHASE_0_ASSESSMENT.md),
 [roadmap](docs/fusion/DEVELOPMENT_ROADMAP.md) and [upstream strategy](docs/fusion/UPSTREAM_STRATEGY.md).
 Read the [Phase 1 record](docs/fusion/PHASE_1_IMPLEMENTATION.md),
 [installation guide](docs/fusion/INSTALLATION.md) and
 [configuration reference](docs/fusion/AIRLINE_CONFIGURATION.md).
 Get project owner approval for the next increment before implementation.
+
+## Scheduled operations
+
+- Read the [implementation](docs/fusion/PHASE_2_IMPLEMENTATION.md),
+  [fleet guide](docs/fusion/FLEET_MANAGEMENT.md), [schedule guide](docs/fusion/SCHEDULED_SERVICES.md)
+  and [isolated demo](docs/fusion/DEMONSTRATION_SCENARIO.md).
+- Keep demo initialization opt-in and separate from an empty install. Preserve
+  the one booking authority, stable asset and departure IDs, frozen schedules,
+  serviceability checks on claim and start, and atomic filing and movement.
+  Keep scheduled settlement deferred pending separate approval.
+- Run `python tools/run_tests.py scheduled` and `python tools/check_schedule.py`
+  in isolated disposable exports in addition to empty and legacy checks.
+  Record any changes to provisional variant assumptions and sources.
+- Phase 2 covers human services only. Passenger commerce, MEL, automation,
+  staging changes and subsequent phases need separate owner authorization.
 
 ## Independent installation and research
 
@@ -29,7 +44,7 @@ Get project owner approval for the next increment before implementation.
   Keep reference sources outside the repository. No third-party execution,
   module ports, copied assets or live phpVMS access. Verify version and license
   before evaluating any reuse. The Fusion fare and MEL sources remain unverified.
-  Passenger development and automated operations require separate approval.
+  Do not treat comparison findings as permission to implement future features.
 
 ## Rules for this fork
 

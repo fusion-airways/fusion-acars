@@ -37,6 +37,7 @@ import flight_timing
 import volume
 import va
 import airline
+import scheduled
 import site_mode
 import analysis
 import dispatch
@@ -166,6 +167,12 @@ for _code, _edits in (json.loads(FLEET_CUSTOM_PATH.read_text(encoding="utf-8")) 
         FLEET[_code].update({k: v for k, v in _edits.items() if k in FLEET_EDITABLE})
     elif _edits.get("custom_type"):
         FLEET[_code] = {**TYPE_DEFAULTS, **{k: v for k, v in _edits.items() if k in FLEET_EDITABLE}, "custom_type": True}
+
+if IDENTITY:
+    if scheduled.TYPE in FLEET:
+        raise ValueError("Passenger variant code conflicts with an existing custom type")
+    FLEET[scheduled.TYPE] = {**TYPE_DEFAULTS, **scheduled.VARIANT}
+    dispatch.LIMITS[scheduled.TYPE] = (scheduled.VARIANT["mzfw_lbs"], scheduled.VARIANT["mlw_lbs"])
 
 # PAC's fleet divisions: a label for each type, used on the fleet page, flights, logbook and stats. Staff can move a
 # type by setting its Division to one of these names in Staff › Fleet types; anything else falls back to the default below.
@@ -377,10 +384,9 @@ def prepare_database(con):
             landing_rate REAL, landing_g REAL, score INTEGER, grade TEXT, status TEXT, points INTEGER,
             demo INTEGER, source TEXT, remarks TEXT, detail TEXT)""")
         va.migrate(con)
-        if IDENTITY:
-            import company
-            company.migrate(con)
         system_flights.migrate(con)
+        if IDENTITY:
+            scheduled.migrate(con)
         con.execute("""UPDATE bookings SET requested_at=COALESCE(
             CASE WHEN json_valid(data) THEN json_extract(data,'$.requested_at') END, ?) WHERE requested_at IS NULL""",
                     (time.time(),))
@@ -854,10 +860,14 @@ def build_pirep(booking, rec: FlightRecorder):
     p = va.enrich_pirep(p, booking, rec)
     m_ = booking["mission"]
     dist = gc_distance_nm(m_["origin"]["lat"], m_["origin"]["lon"], m_["destination"]["lat"], m_["destination"]["lon"])
-    p["economics"] = economics.flight_economics(p, booking, FLEET, settings(), dist)
+    if booking.get("departure_id"):
+        p["registration"] = booking["airframe"]
+        p["economics"] = economics._result(0, {}, ["Passenger settlement deferred."], 0, {"deferred": True})
+    else:
+        p["economics"] = economics.flight_economics(p, booking, FLEET, settings(), dist)
     m_ = booking["mission"]
     rank_ = va.career(va.current_pilot_id())["rank"]
-    if p.get("demo"):
+    if p.get("demo") or booking.get("departure_id"):
         p["pay"] = None
     elif m_.get("training") and m_.get("category") in ("Checkride", "Type checkride"):
         p["pay"] = va.flight_pay(p.get("block_min"), rank_, 0)
@@ -1375,6 +1385,8 @@ def get_fleet():
 
 @app.post("/api/fleet/<code>")
 def edit_fleet(code):
+    if IDENTITY and code == scheduled.TYPE:
+        return jsonify(error="Use passenger scheduling to manage this reference."), 409
     if code not in FLEET:
         return jsonify({"error": "Unknown aircraft."}), 404
     body = request.json or {}
@@ -2316,6 +2328,8 @@ def create_booking():
         return jsonify({"error": "Pick an aircraft from the fleet."}), 400
     heritage = None
     reg_in = (body.get("airframe") or "").upper() or None
+    if IDENTITY and ac == scheduled.TYPE:
+        return jsonify(error="Use the dated passenger board for this variant."), 409
     if FLEET[ac].get("retired"):
         if not heritage_types(ac):
             return jsonify({"error": f"The {FLEET[ac]['name']} has been retired from the PAC fleet."}), 400
@@ -2508,6 +2522,9 @@ def gallery_file(name):
 
 @app.get("/dispatch")
 def dispatch_page():
+    if IDENTITY and (load_booking() or {}).get("departure_id"):
+        from flask import redirect
+        return redirect("/#missions")
     return send_from_directory(app.static_folder, "dispatch.html")
 
 
@@ -2517,6 +2534,9 @@ def dispatch_current():
     booking = load_booking()
     if not booking:
         return jsonify({"error": "No flight is booked. Request a flight from the mission board first."}), 404
+    if booking.get("departure_id"):
+        return jsonify({**booking["dispatch"], "requested_at": booking["requested_at"],
+                        "revision": releases.revision(booking), "signed": booking.get("signed")})
     if not booking.get("dispatch"):
         booking["legacy_release"] = True
         try:
@@ -2798,7 +2818,7 @@ def dispatch_sign():
     booking = load_booking()
     if not booking:
         return jsonify({"error": "No flight is booked."}), 404
-    bal = plan_balance(booking, booking["dispatch"]) if booking.get("dispatch") else None
+    bal = plan_balance(booking, booking["dispatch"]) if booking.get("dispatch") and not booking.get("departure_id") else None
     if bal and bal.get("available") and not bal.get("provisional") and not bal.get("ok"):
         # out of the envelope or over a position limit: a real release can't be signed like this either
         return jsonify({"error": "The load is outside the weight-and-balance limits. " + (bal.get("advice") or "; ".join(bal.get("warnings") or [])) +
@@ -2806,7 +2826,10 @@ def dispatch_sign():
     error, code = releases.sign(booking, request.get_json(silent=True), dispatch_pilot())
     if error:
         return jsonify({"error": error}), code
-    booking["dispatch"]["signed_snapshot"]["paper"] = dispatch.paperwork(booking["dispatch"], FLEET, booking, va.active_notams(), va.career(va.current_pilot_id())["rank"], AIRPORTS,
+    if booking.get("departure_id"):
+        booking["dispatch"]["signed_snapshot"]["paper"] = booking["dispatch"]["summary"]
+    else:
+        booking["dispatch"]["signed_snapshot"]["paper"] = dispatch.paperwork(booking["dispatch"], FLEET, booking, va.active_notams(), va.career(va.current_pilot_id())["rank"], AIRPORTS,
                                                                          dow_override=(learned_dow(booking["aircraft"]) or {}).get("dow"))
     update_booking(booking)
     if releases.started(booking):
@@ -3412,6 +3435,8 @@ def commit_booking(booking, frame, rules, offer=None):
         con.execute("BEGIN IMMEDIATE")
         if con.execute("SELECT 1 FROM bookings WHERE pilot_id=?", (pid,)).fetchone():
             raise ValueError("You already hold a mission. Cancel it or fly it first.")
+        if booking.get("departure_id"):
+            scheduled.check_claim(con, pid, booking, rules)
         if rules.get("enforce_pilot_location", True) and va.pilot_location(pid, con) != mission["origin"]["icao"]:
             raise ValueError("Your location changed while planning. Review the departure airport.")
         if frame:
@@ -3486,6 +3511,10 @@ def remove_booking(con, pid, booking, *, canceled=False):
             raise BookingConflict("A PIREP is being finalized for this booking. Finish filing before releasing it.")
         if filed:
             canceled = False
+    if canceled and booking.get("departure_id"):
+        if releases.started(booking):
+            raise BookingConflict("Abort the active recording before releasing this flight.")
+        scheduled.event(con, booking["departure_id"], "Released", va.current_pilot_id(), booking)
     manual_pireps.remember_booking(con, pid, booking)
     cargo_network.release_booking(con, booking, pid)
     con.execute("DELETE FROM bookings WHERE pilot_id=?", (pid,))
@@ -4637,7 +4666,7 @@ def acars_app_hello():
     s = pilot_settings()
     booking = load_booking()
     ac = FLEET.get((booking or {}).get("aircraft"), {})
-    return jsonify({"airline": "Pagani Air Cargo", "pilot": dispatch_pilot(), "booking": booking,
+    return jsonify({"airline": IDENTITY["name"] if IDENTITY else "Pagani Air Cargo", "pilot": dispatch_pilot(), "booking": booking,
                     "aircraft": {"name": ac.get("name"), "sim": ac.get("sim"), "icao": ac.get("icao"),
                                  "mtow_lbs": ac.get("mtow_lbs"), "max_payload_lbs": ac.get("max_payload_lbs"),
                                  "ceiling_fl": ac.get("ceiling_fl") or CEILING_FL.get((booking or {}).get("aircraft"), 370),   # 1.4: max altitude estimate
@@ -4669,9 +4698,23 @@ def acars_app_start():
               "The captain signs the dispatch release before the flight starts."
         return jsonify({"error": f"{why} Open the Dispatch release on the PAC website (My bids or ACARS), review it and press Sign release. Then start again.",
                         "needs_signature": True}), 409
-    releases.mark_started(booking)
-    update_booking(booking)
-    if not booking.get("hoppie_edno"):
+    if booking.get("departure_id"):
+        if source == "Demo":
+            raise BookingConflict("Scheduled services require a recorded flight.")
+        pid = va.current_pilot_id()
+        with db() as con:
+            con.execute("BEGIN IMMEDIATE")
+            require_current_booking(con, pid, booking)
+            try:
+                scheduled.check_claim(con, pid, booking, settings(), starting=True)
+            except ValueError as exc:
+                raise BookingConflict(str(exc)) from exc
+            releases.mark_started(booking)
+            persist_booking(con, booking, pid)
+    else:
+        releases.mark_started(booking)
+        update_booking(booking)
+    if not booking.get("departure_id") and not booking.get("hoppie_edno"):
         hoppie_auto_send(booking)        # the final loadsheet goes to the cockpit as the crew starts up (once: resuming
                                          # after a reconnect or site restart doesn't issue an identical new edition)
     state.update(remote={"source": source, "started": time.time(), "requested_at": booking.get("requested_at"),
@@ -4772,6 +4815,8 @@ def acars_app_live():
         return jsonify({"error": "No flight is registered from the ACARS app. Start tracking again."}), 409
     st.pop("booking", None)
     state.update(remote_status=st, remote_seen=time.time())
+    if IDENTITY and (load_booking() or {}).get("departure_id"):
+        return jsonify({"ok": True, "uplinks_last": None})
     discord_departure(st)
     try:
         hoppie_oooi(st, expected)
@@ -4948,6 +4993,8 @@ def acars_app_complete():
     if b.get("requested_at") and b["requested_at"] != booking.get("requested_at"):
         return jsonify({"error": "This flight record belongs to a different booking."}), 409
     try:
+        if booking.get("departure_id") and not releases.started(booking):
+            return jsonify(error="Start this scheduled flight before submitting a recording."), 409
         # Keep the persisted recorder format independent of the transient database snapshot.
         rec = FlightRecorder.from_export(dict(booking), b.get("record") or {})
     except Exception as e:
@@ -5161,6 +5208,11 @@ def file_pirep():
               "debrief": p.get("debrief"), "flight_configuration": p.get("flight_configuration"),
               "time_checks": p.get("time_checks"), "engine_review": p.get("engine_review"), "load_factors": p.get("load_factors"),
               "heritage": p.get("heritage")}
+    if booking.get("departure_id"):
+        if not releases.started(booking) or p["demo"] or p["flight_min"] <= 0 or p["dep"] != booking["service"]["schedule"]["origin"]:
+            raise BookingConflict("A started, recorded scheduled sector is required.")
+        detail["departure_id"] = booking["departure_id"]
+        detail["service"] = booking["service"]
     recovery_pilot = dispatch_pilot() if (booking.get("mission") or {}).get("volume_cap") else None
     with db() as con:
         con.execute("BEGIN IMMEDIATE")
@@ -5193,6 +5245,16 @@ def file_pirep():
         pid = filed["id"]
         if asset_id:
             con.execute("UPDATE pireps SET asset_id=? WHERE id=? AND asset_id IS NULL", (asset_id, pid))
+        if booking.get("departure_id"):
+            # Filing, movement, closing the departure and releasing custody must survive a crash together.
+            va.apply_pirep_effects(con, p, booking, rec, pid)
+            scheduled.finish(con, booking, pid_, pid, p)
+            remove_booking(con, pid_, booking)
+            con.commit()
+            clear_flight_state()
+            state["recorder"] = None
+            notify_booking_cleared(pid_)
+            return jsonify({"id": pid, "departure_id": booking["departure_id"], "paid": None, **p})
         cargo_network.record_flight(con, booking, p, pid, pid_)
         cargo_network.create_volume_recovery(con, booking, p, pid, pid_, FLEET, recovery_pilot)
         board_events = []
@@ -6179,6 +6241,8 @@ def logbook_delete(pid):
     if not auth.is_staff():
         return jsonify({"error": "Only staff can delete a PIREP. Ask staff if this one is wrong."}), 403
     with db() as con:
+        if IDENTITY and con.execute("SELECT 1 FROM departures WHERE pirep_id=?", (pid,)).fetchone():
+            return jsonify(error="Scheduled history must be preserved. Use PIREP review."), 409
         con.execute("DELETE FROM pireps WHERE id=?", (pid,))
     return jsonify({"ok": True})
 
@@ -6296,6 +6360,7 @@ def security_headers(resp):
     return resp
 if IDENTITY:
     airline.register_setup(app, db)
+    scheduled.register(app, globals())
 auth.init({"identity": IDENTITY, "db": db, "settings": settings, "load_json": load_json, "DATA": DATA})
 app.register_blueprint(auth.bp)
 app.before_request(auth.gatekeeper)
@@ -6305,6 +6370,13 @@ app.before_request(auth.gatekeeper)
 def independent_services():
     if not IDENTITY:
         return
+    if request.method in ("POST", "DELETE") and request.path.startswith("/api/staff/fleet-types"):
+        body = request.get_json(silent=True)
+        if (request.view_args or {}).get("code") == scheduled.TYPE or (
+                isinstance(body, dict) and str(body.get("code", "")).strip().upper() == scheduled.TYPE):
+            return jsonify(error="Use passenger scheduling to manage this reference."), 409
+    if request.path in ("/api/dispatch/reissue", "/api/acars/app/ofp") and (load_booking() or {}).get("departure_id"):
+        return jsonify(error="Passenger commercial dispatch is not enabled."), 409
     external = ("/api/staff/partner-photos/", "/api/group/", "/api/bot/")
     writes = ("/api/staff/mail", "/api/staff/hoppie", "/api/dispatch/hoppie", "/api/sayintentions/",
               "/api/acars/app/sayintentions")

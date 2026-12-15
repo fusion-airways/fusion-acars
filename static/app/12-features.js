@@ -7,9 +7,9 @@ async function loadPilotBriefing() {
   try {
     const d = await api('/api/pilot/dashboard');
     if (version !== briefingVersion || !root.isConnected || !S.me || S.me.id !== pilotId) return;
-    if (AIRLINE && !S.airframes.length && !S.routes.length) {
+    if (AIRLINE && !S.routes.length && (!S.airframes.length || S.airframes.some(a => a.type === "B738P"))) {
       root.innerHTML = operatorPanel(`Welcome, ${S.me.name || pilotId}`,
-        "No aircraft or routes are configured. Departures will appear here when operations begin.",
+        S.airframes.length ? "Find a scheduled departure or review your current reservation on the flight board." : "No aircraft or routes are configured. Departures will appear here when operations begin.",
         `<div class="row"><button class="btn" onclick="show('missions')">Flight board</button>
          <button class="btn ghost" onclick="show('fleet')">Fleet</button>
          ${S.me.staff ? `<button class="btn ghost" onclick="show('staff')">Staff administration</button>` : ""}</div>`);

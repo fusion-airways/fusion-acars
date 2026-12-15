@@ -472,6 +472,7 @@ function paintBid() {
 }
 async function loadBids() {
   const root = $("#bidsRoot");
+  if (S.booking?.departure_id) return loadScheduled(root);
   const b = S.booking;
   if (!b) {
     root.innerHTML = `<div class="profile-bar"><h1>My bids</h1></div>

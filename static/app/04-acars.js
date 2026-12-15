@@ -16,7 +16,7 @@ function renderAcars() {
     <p class="muted" style="font-size:13px;margin:6px 0 0">🗒️ Radio cheat sheet is ready — <a id="radioReady" target="_blank" rel="noopener">download for this flight</a>. Gate to gate, prefilled with your callsign, airports and runways.</p>
     <div class="strip">
       <div><div class="fn">${esc(b.flight_number)}</div></div>
-      <div class="rt"><b>${m.origin.icao}</b> to <b>${m.destination.icao}</b>${o?.alternate ? ` · alternate ${o.alternate.icao}` : ""}<br>${esc(S.fleet[b.aircraft].name)}${b.airframe ? " · " + esc(b.airframe) : b.partner_reg ? " · " + esc(b.partner_reg) : o?.registration ? " · " + esc(o.registration) : ""} · ${fmt(o?.payload_lbs || Math.min(m.payload_lbs, S.fleet[b.aircraft].max_payload_lbs))} lb ${esc(m.category.toLowerCase())} cargo</div>
+      <div class="rt"><b>${m.origin.icao}</b> to <b>${m.destination.icao}</b>${o?.alternate ? ` · alternate ${o.alternate.icao}` : ""}<br>${esc(S.fleet[b.aircraft].name)}${b.airframe ? " · " + esc(b.airframe) : b.partner_reg ? " · " + esc(b.partner_reg) : o?.registration ? " · " + esc(o.registration) : ""} · ${b.departure_id ? esc(m.category) : `${fmt(o?.payload_lbs || Math.min(m.payload_lbs, S.fleet[b.aircraft].max_payload_lbs))} lb ${esc(m.category.toLowerCase())} cargo`}</div>
       <div class="controls">
         <span class="conn" id="conn"><i></i><span>Not tracking</span></span>
         <a class="btn ghost" href="/dispatch" target="_blank" rel="noopener" id="dispatchBtn">${needsSignature(b) ? "Review and sign paperwork" : "Dispatch release"}</a>
@@ -42,6 +42,12 @@ function renderAcars() {
       </div>
     </div></div>`;
   (function () {
+    if (b.departure_id) {
+      for (const id of ["sopBtn", "radioBtn", "unicomBtn", "openApp", "dispatchBtn"]) $("#" + id).hidden = true;
+      $("#radioReady").parentElement.hidden = true;
+      $("#cancelBtn").textContent = "Release booking";
+      return;
+    }
     const ub = $("#unicomBtn"); if (!ub) return;
     const q = new URLSearchParams();
     const cs = (o && o.callsign) || b.flight_number || "";
