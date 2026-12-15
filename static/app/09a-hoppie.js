@@ -28,6 +28,11 @@ function staffHoppieCenter(host = $("#staffBody")) {
   const view = host?.closest(".view");
   if (!view || view.hidden || !hasCap("hoppie_comms")) return;
   closeStaffHoppie();
+  if (AIRLINE) {
+    host.innerHTML = operatorPanel("Communications Center",
+      `${AIRLINE.acars_company} · Hoppie is disabled. No stations are connected.`);
+    return;
+  }
   const context = S.me.staff ? "Company TELEX and saved ACARS activity" : "Dispatcher workspace · Company TELEX and station health";
   const state = hoppieCenterPreferences;
   host.innerHTML = `<section class="hcc" id="hccCenter" aria-labelledby="hccTitle">

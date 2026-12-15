@@ -7,6 +7,14 @@ async function loadPilotBriefing() {
   try {
     const d = await api('/api/pilot/dashboard');
     if (version !== briefingVersion || !root.isConnected || !S.me || S.me.id !== pilotId) return;
+    if (AIRLINE && !S.airframes.length && !S.routes.length) {
+      root.innerHTML = operatorPanel(`Welcome, ${S.me.name || pilotId}`,
+        "No aircraft or routes are configured. Departures will appear here when operations begin.",
+        `<div class="row"><button class="btn" onclick="show('missions')">Flight board</button>
+         <button class="btn ghost" onclick="show('fleet')">Fleet</button>
+         ${S.me.staff ? `<button class="btn ghost" onclick="show('staff')">Staff administration</button>` : ""}</div>`);
+      return;
+    }
     const homeIds = new Set(d.home_options.flat().map(r => r.id));
     const departures = d.departures.filter(r => !homeIds.has(r.id));
     const leg = r => `<button class="brief-route" type="button" data-brief-flight="${esc(r.id)}" data-brief-offer="${esc(r.offer_id || '')}"><span><b>${esc(r.origin.icao)} <span aria-hidden="true">→</span> ${esc(r.destination.icao)}</b><small>${esc(r.id)} · ${esc(hm(r.minutes))} · ${esc(r.aircraft)}${r.offer_id ? ` · ${fmt(r.payload_lbs)} lb est. cargo` : ''}</small></span><span class="brief-availability">${r.available ? 'Review flight →' : 'Aircraft unavailable'}</span></button>`;

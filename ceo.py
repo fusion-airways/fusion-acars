@@ -212,7 +212,7 @@ def _n(k, word):
     return f"{k} {word}{'' if k == 1 or word == 'aircraft' else 's'}"
 
 
-def letter_draft(con, month, ceo_name, now=None):
+def letter_draft(con, month, ceo_name, now=None, operator="PAC"):
     """The CEO's monthly letter, drafted from the month's real numbers for the CEO to edit before posting."""
     import growth
     growth.migrate(con)
@@ -243,7 +243,7 @@ def letter_draft(con, month, ceo_name, now=None):
     trend = ""
     if prev and flights != prev:
         trend = f" ({'up' if flights > prev else 'down'} from {prev} in {dt.datetime.fromtimestamp(pa[0], dt.timezone.utc).strftime('%B')})"
-    L.append(f"{label} is in the books. {_n(pilots, 'pilot')} flew {_n(flights, 'flight')} for PAC{trend}, "
+    L.append(f"{label} is in the books. {_n(pilots, 'pilot')} flew {_n(flights, 'flight')} for {operator}{trend}, "
              f"moving {lbs / 2204.62:,.0f} tonnes of freight in {hours:,.0f} block hours"
              + (f", with {round(100 * on_time / flights)}% delivered on time." if flights else "."))
     if st:
@@ -263,7 +263,7 @@ def letter_draft(con, month, ceo_name, now=None):
     L.append("When I fly into a hub I go through its station report: freight waiting in the warehouse, aircraft on the ground and "
              "parked for maintenance, and how many of the last 30 days' arrivals were on time. It is how I find stuck freight and "
              "stations that need more flights before our shippers notice. When I land where a shipper is unhappy with us, that counts "
-             f"as an account visit, and it lifts their standing with PAC for {VISIT_DAYS} days.")
+             f"as an account visit, and it lifts their standing with {operator} for {VISIT_DAYS} days.")
     if hubs:
         L.append("This month I visited:")
         for h in hubs:
@@ -364,13 +364,16 @@ def register(app, g):
     from flask import jsonify, request
     import fleet_market
 
+    identity = g.get("IDENTITY") or {}
+    operator = identity.get("short_name", "PAC")
+
     def pid():
         return g["va"].current_pilot_id()
 
     def cash(con):
         import economics
         s = g["settings"]()
-        start = float(s.get("starting_capital") or economics.DEFAULT_START_CAPITAL)
+        start = float(s["starting_capital"] if s.get("starting_capital") not in (None, "") else economics.DEFAULT_START_CAPITAL)
         prof = company.operating_profit(con)
         shares = con.execute("SELECT COALESCE(SUM(amount),0) FROM wallet WHERE kind IN ('profit_share','base_pay','role_stipend')").fetchone()[0]
         return round(start + prof - shares + company.ledger_total(con))
@@ -410,9 +413,9 @@ def register(app, g):
                 city = H.open_hub(con, b.get("icao"), (b.get("city") or "").strip()[:40], pid(), g["AIRPORTS"])
                 icao = str(b.get("icao")).upper()
                 con.execute("INSERT INTO news (time, kind, title, body, important, expires, author) VALUES (?,?,?,?,?,?,?)",
-                            (time.time(), "news", f"PAC opens a new hub in {city}",
-                             f"Pagani Air Cargo has opened its newest hub at {city} ({icao}). Missions, trips and cargo orders now start "
-                             f"from {icao}, and pilots can choose it as their home base.", 1, time.time() + 21 * 86400, "PAC Operations"))
+                            (time.time(), "news", f"{operator} opens a new hub in {city}",
+                             f"{identity.get('name', 'Pagani Air Cargo')} has opened its newest hub at {city} ({icao}). Pilots can operate "
+                             f"from {icao}, and pilots can choose it as their home base.", 1, time.time() + 21 * 86400, identity.get("acars_company", "PAC Operations")))
                 return jsonify({"ok": True, "city": city, "hub_network": _hub_network(con)})
         except ValueError as e:
             return jsonify({"error": str(e)}), 400
@@ -466,8 +469,8 @@ def register(app, g):
                             "visits": [dict(zip(("kind", "place", "shipper", "time"), r)) for r in
                                        con.execute("SELECT kind, place, shipper, time FROM ceo_visits ORDER BY time DESC LIMIT 12")],
                             "letter": {"month": month, "posted": letter[0] if letter else None, "discord_at": letter[2] if letter else None,
-                                       "draft": (letter[1] if letter and letter[1] else letter_draft(con, month, (me[0] if me else "The CEO"))),
-                                       "fresh_draft": letter_draft(con, month, (me[0] if me else "The CEO")) if letter else None,
+                                       "draft": (letter[1] if letter and letter[1] else letter_draft(con, month, (me[0] if me else "The CEO"), operator=operator)),
+                                       "fresh_draft": letter_draft(con, month, (me[0] if me else "The CEO"), operator=operator) if letter else None,
                                        "discord_ready": _bot_ready(g)},
                             "awards": [dict(month=r[0], **(json.loads(r[1]) if r[1] and r[1] != "null" else {})) for r in
                                        con.execute("SELECT month, data FROM awards ORDER BY month DESC LIMIT 6")],
@@ -487,7 +490,7 @@ def register(app, g):
                 return jsonify({"error": "The letter is empty."}), 400
             me = con.execute("SELECT name FROM pilots WHERE id=?", (pid(),)).fetchone()
             label = dt.datetime.strptime(month, "%Y-%m").strftime("%B %Y")
-            title, author = f"{LETTER_TITLE}{label}", (me[0] if me else "PAC") + ", CEO"
+            title, author = f"{LETTER_TITLE}{label}", (me[0] if me else operator) + ", CEO"
             prev = con.execute("SELECT discord_at FROM ceo_letters WHERE month=?", (month,)).fetchone()
             con.execute("DELETE FROM news WHERE title=?", (title,))      # posting again replaces the letter, never a second copy
             con.execute("INSERT INTO news (time, kind, title, body, important, expires, author) VALUES (?,?,?,?,?,?,?)",

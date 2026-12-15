@@ -16,6 +16,10 @@ const ilWhat = x => `<b>${esc(x.description)}</b><div class="il-sub">${[x.pcs ? 
 async function loadInterline() {
   const root = $("#interlineRoot");
   if (!root) return;
+  if (AIRLINE) {
+    root.innerHTML = operatorPanel("Interline freight", "No partner networks are connected.");
+    return;
+  }
   if (!S.interline) root.innerHTML = `<p class="muted">Loading Interline freight…</p>`;
   try { S.interline = await api("/api/interline"); } catch (e) { root.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
   renderInterline();

@@ -42,6 +42,9 @@ _last_taf = {}          # station -> (fetched at, TAF dict)
 
 
 def _get(url):
+    import site_mode
+    if site_mode.independent:
+        raise WeatherError("External weather is disabled.")
     with _lock:
         hit = _cache.get(url)
         if hit and time.time() - hit[0] < TTL:

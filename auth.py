@@ -68,12 +68,16 @@ def _hash_token(t):
 
 
 def founder_id():
+    if C.get("identity"):
+        return None
     return C["settings"]().get("pilot_id") or "PAC0001"
 
 
 def setup_needed():
     """No pilot has a password yet: the site is being secured for the first time."""
     with C["db"]() as con:
+        if C.get("identity"):
+            return con.execute("SELECT administrator FROM airline_installation").fetchone()[0] is None
         return not con.execute("SELECT 1 FROM pilots WHERE password_hash IS NOT NULL LIMIT 1").fetchone()
 
 
@@ -217,6 +221,8 @@ def me():
 @bp.post("/api/auth/setup")
 def setup():
     """First time only: the founder chooses a password for their existing pilot record."""
+    if C.get("identity"):
+        return jsonify({"error": "Use the local init-admin command."}), 403
     if not setup_needed():
         return jsonify({"error": "The site already has sign-in set up. Sign in instead."}), 409
     b = request.json or {}
@@ -245,7 +251,7 @@ def login():
         _attempts.setdefault(key, []).append(time.time())
         return jsonify({"error": "That pilot ID and password don't match."}), 401
     if r.get("status") in ("Suspended", "Removed"):
-        return jsonify({"error": "This account isn't active. Contact PAC staff."}), 403
+        return jsonify({"error": "This account isn't active. Contact airline staff."}), 403
     _attempts.pop(key, None)
     _sign_in(pid, b.get("remember", True))
     return jsonify({"ok": True, "pilot": public_pilot(r)})
@@ -324,7 +330,7 @@ def invite_info(token):
     with C["db"]() as con:
         i = con.execute("SELECT * FROM invites WHERE token_hash=?", (_hash_token(token),)).fetchone()
     if not i or i["used"] or i["expires"] < time.time():
-        return jsonify({"error": "This link has expired or was already used. Ask PAC staff for a new one."}), 410
+        return jsonify({"error": "This link has expired or was already used. Ask airline staff for a new one."}), 410
     r = pilot_row(i["pilot_id"])
     return jsonify({"pilot": public_pilot(r), "purpose": i["purpose"]})
 
@@ -336,7 +342,7 @@ def accept():
     with C["db"]() as con:
         i = con.execute("SELECT * FROM invites WHERE token_hash=?", (th,)).fetchone()
     if not i or i["used"] or i["expires"] < time.time():
-        return jsonify({"error": "This link has expired or was already used. Ask PAC staff for a new one."}), 410
+        return jsonify({"error": "This link has expired or was already used. Ask airline staff for a new one."}), 410
     err = _check_new_password(b.get("password"))
     if err:
         return jsonify({"error": err}), 400
@@ -362,7 +368,7 @@ def app_key():
     token = "pac_" + secrets.token_urlsafe(32)
     with C["db"]() as con:
         con.execute("INSERT INTO api_keys (key_hash, pilot_id, label, created) VALUES (?,?,?,?)",
-                    (_hash_token(token), pid, str(b.get("label") or "PAC ACARS")[:60], time.time()))
+                    (_hash_token(token), pid, str(b.get("label") or (C.get("identity") or {}).get("acars_company", "PAC ACARS"))[:60], time.time()))
     _attempts.pop(key, None)
     return jsonify({"ok": True, "token": token, "pilot": public_pilot(r)})
 

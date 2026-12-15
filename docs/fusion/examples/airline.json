@@ -1,0 +1,17 @@
+{
+  "profile": "fusion",
+  "identifier": "fusion-dev",
+  "name": "Fusion Airways",
+  "short_name": "Fusion",
+  "icao": "",
+  "iata": "",
+  "callsign": "",
+  "flight_prefix": "DEV",
+  "currency": "USD",
+  "opening_balance": 0,
+  "title": "Fusion Airways · Flight Operations",
+  "logo": "",
+  "icon": "",
+  "acars_company": "Fusion Operations",
+  "contact": "operations@example.invalid"
+}

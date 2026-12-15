@@ -228,7 +228,7 @@ function renderStaff() {
   const groupOf = k => (GROUPS.find(([, ks]) => ks.includes(k)) || GROUPS[0])[0];
   const cur = groupOf(S.staffTab);
   const gCount = ks => ks.reduce((n, k) => n + (T[k]?.[2] || 0), 0);
-  $("#staffRoot").innerHTML = `<div class="profile-bar"><h1>Staff</h1><span class="muted">Running the airline. Only staff accounts can see this area.</span></div>
+  $("#staffRoot").innerHTML = `<div class="profile-bar"><h1>Staff${AIRLINE ? " · " + esc(AIRLINE.short_name) : ""}</h1><span class="muted">Running the airline. Only staff accounts can see this area.</span></div>
     <div class="staff-groups" role="tablist">${GROUPS.map(([g, ks]) => `<button role="tab" data-sg="${g}" aria-selected="${g === cur}">${g}${gCount(ks) ? `<span class="count">${gCount(ks)}</span>` : ""}</button>`).join("")}</div>
     <div class="staff-tabs" role="tablist">${GROUPS.find(([g]) => g === cur)[1].map(k => T[k]).filter(Boolean).map(([k, t, n]) => `<button role="tab" data-st="${k}" aria-selected="${S.staffTab === k}">${t}${n ? `<span class="count">${n}</span>` : ""}</button>`).join("")}</div>
     <div id="staffBody"></div>`;
@@ -854,7 +854,7 @@ async function staffAirframes(host = $("#staffBody")) {
   const sh = (k, label) => `<th class="af-sortable" data-afsort="${k}" style="cursor:pointer;user-select:none" title="Sort by ${label.toLowerCase()}">${label}${arrow(k)}</th>`;
   host.innerHTML = `<form class="form-card" id="afAdd"><div class="field"><label for="af_reg">Registration</label><input id="af_reg" name="reg" placeholder="N805PC" required></div>
     <div class="field"><label for="af_type">Type</label><select id="af_type" name="type">${types.map(t => `<option value="${t}">${esc(S.fleet[t].name)}</option>`).join("")}</select></div>
-    <div class="field"><label for="af_loc">Location (ICAO)</label><input id="af_loc" name="location" value="KCVG" required></div>
+    <div class="field"><label for="af_loc">Location (ICAO)</label><input id="af_loc" name="location" value="${AIRLINE ? "" : "KCVG"}" required></div>
     <div class="field" style="align-self:end"><button class="btn" type="submit">Add airframe</button></div></form>
     <div class="table-wrap"><table class="staff-table"><thead><tr>${sh("reg", "Registration")}${sh("type", "Type")}${sh("location", "Location")}${sh("status", "Status")}${sh("hours", "Hours")}${sh("cycles", "Cycles")}${sh("check_due_in", "A-check in")}${sh("heavy_due_in", "C-check in")}${sh("last_flight", "Last flight")}<th></th></tr></thead><tbody>
     ${sorted.map(a => `<tr data-reg="${a.reg}"><td><a href="#" data-af-open="${a.reg}" style="color:var(--ink)"><b style="font-family:var(--mono)">${a.reg}</b></a>${a.name ? `<br><small>“${esc(a.name)}” · named by ${esc(a.named_by_name || a.named_by)} <a href="#" data-af-unname="${a.reg}" style="color:var(--red)">remove</a></small>` : ""}${a.note ? `<br><small class="muted">${esc(a.note)}</small>` : ""}</td>

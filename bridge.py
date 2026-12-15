@@ -67,6 +67,9 @@ def _cfg():
 
 
 def _call(method, path, body=None):
+    import site_mode
+    if site_mode.independent:
+        raise ValueError("Interline is disabled.")
     on, url, key = _cfg()
     req = urllib.request.Request(url + path, method=method, data=json.dumps(body).encode() if body is not None else None,
                                  headers={"Authorization": "Bearer " + key, "Content-Type": "application/json",

@@ -17,6 +17,9 @@ _cache, _lock = {}, threading.Lock()
 
 
 def _feed(net):
+    import site_mode
+    if site_mode.independent:
+        return {}
     with _lock:
         hit = _cache.get(net)
         if hit and time.time() - hit[0] < 60:

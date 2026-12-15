@@ -3,11 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- operator:metadata -->
 <title>Cargo network · Pagani Air Cargo</title>
 <meta name="description" content="The Pagani Air Cargo network: freight flown in the last 30 days, the busiest lanes, and what's waiting at each station.">
-<meta property="og:title" content="The PAC cargo network">
+<meta property="og:title" content="Cargo network">
 <meta property="og:image" content="/static/pac-share.jpg">
 <link rel="icon" href="/static/favicon.png">
+<!-- /operator -->
 <link rel="stylesheet" href="/static/fonts/fonts.css">
 <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
 <style>
@@ -61,11 +63,15 @@ header .hdr-nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}header .hd
 <body>
 <script>if(window.self!==window.top||/[?&]embed=1/.test(location.search))document.documentElement.classList.add("pac-embed")</script>
 <style>.pac-embed body>header{display:none}</style>
+<!-- operator:cargohead -->
 <header><a href="/" class="hdr-home" aria-label="PAC home"><img src="/static/pac-wordmark-white.png" alt="PAC"></a><span>Cargo network</span><nav class="hdr-nav"><a href="/#home" onclick="if(document.referrer.indexOf(location.host)>-1&&history.length>1){history.back();return false}">← Back to PAC</a><a href="/#missions">Missions</a><a href="/network">Network</a><a href="/track">Track a shipment</a></nav></header>
+<!-- /operator -->
 <main>
+<!-- operator:illustration -->
   <figure style="margin:0 0 18px"><img src="/static/illustrations/ill-777f-sunset.webp" alt="A PAC 777F being loaded at sunset" style="display:block;width:100%;height:260px;object-fit:cover;object-position:50% 55%;border-radius:6px"><figcaption style="font-size:12px;color:var(--steel);margin-top:6px">Illustration</figcaption></figure>
+<!-- /operator -->
   <h1>The PAC cargo network</h1>
-  <p class="lede" id="lede">What PAC pilots flew in the last 30 days, and what's waiting for the next flight.</p>
+  <p class="lede" id="lede">What pilots flew in the last 30 days, and what's waiting for the next flight.</p>
   <div class="kpis" id="kpis"></div>
   <div class="grid">
     <div>
@@ -78,7 +84,7 @@ header .hdr-nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}header .hd
       <section class="panel"><h2>Most flown types</h2><div id="types"></div></section>
     </div>
   </div>
-  <p class="fine">Pagani Air Cargo is a virtual airline for flight simulation. Freight, shippers and consignees are simulated. Figures update every few minutes. <a href="/track" style="color:inherit">Track a shipment</a></p>
+  <p class="fine">For flight simulation only. Freight, shippers and consignees are simulated. Figures update every few minutes. <a href="/track" style="color:inherit">Track a shipment</a></p>
 </main>
 <script src="/static/vendor/leaflet/leaflet.js"></script>
 <script>
@@ -101,7 +107,9 @@ function bars(el,rows,label,value,valueText){
   bars("#goods",d.goods,r=>`${esc(r.commodity)} <span class="muted">· ${r.shipments}</span>`,r=>r.lbs,r=>n(r.lbs)+" lb");
   bars("#stations",d.stations,r=>`<b>${esc(r.icao)}</b> <span class="muted">${esc(r.city)}</span>`,r=>r.movements,r=>n(r.movements));
   bars("#types",d.types,r=>esc((d.fleet_names||{})[r.aircraft]||r.aircraft),r=>r.flights,r=>n(r.flights)+" flights");
-  if(window.L){
+  if(document.querySelector('meta[name="airline"]')){
+    $("#map").textContent = "External map tiles are disabled.";
+  } else if(window.L){
     const map=L.map("map",{scrollWheelZoom:false,worldCopyJump:true}).setView([30,0],2);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:10,attribution:"&copy; OpenStreetMap contributors"}).addTo(map);
     const max=Math.max(1,...d.lanes.map(l=>l.lbs)),pts=[];

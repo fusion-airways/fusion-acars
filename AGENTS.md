@@ -2,9 +2,34 @@
 
 Fusion is the authorized passenger simulation fork of Joseph Pagani's PAC-ACARS.
 Our goal is an independent airline with human pilots, persistent aircraft and scheduled
-services. Phase 0 establishes evidence only. Read [the assessment](docs/fusion/PHASE_0_ASSESSMENT.md),
+services. Phase 0 is the accepted baseline. Phase 1 covers independent
+initialization and a read-only reference assessment. Read [the assessment](docs/fusion/PHASE_0_ASSESSMENT.md),
 [roadmap](docs/fusion/DEVELOPMENT_ROADMAP.md) and [upstream strategy](docs/fusion/UPSTREAM_STRATEGY.md).
+Read the [Phase 1 record](docs/fusion/PHASE_1_IMPLEMENTATION.md),
+[installation guide](docs/fusion/INSTALLATION.md) and
+[configuration reference](docs/fusion/AIRLINE_CONFIGURATION.md).
 Get project owner approval for the next increment before implementation.
+
+## Independent installation and research
+
+- One process and one private runtime directory per airline. Select
+  `PAC_PROFILE=fusion` explicitly, provide public `airline.json` and run
+  `init-admin` at a trusted local terminal. Legacy defaults intentionally
+  still seed PAC. Never switch a populated directory between profiles.
+- Preserve the installation marker and the only-once bootstrap transaction.
+  Keep generic types and airports separate from aircraft, hubs, offers,
+  company charges and accounts. Verify zero and nonzero opening balances,
+  unchanged rows on restart and no outbound network activity.
+- Run `tests/test_first_start.py` and `tests/test_fusion_initialization.py`
+  through the existing runner, and `python tools/check_fusion.py` for isolated
+  empty-view verification, in addition to the two inherited CI groups.
+- Consult [pinned references](docs/fusion/REFERENCE_PLATFORMS.md),
+  [capability decisions](docs/fusion/FEATURE_COMPARISON.md) and the
+  [passenger proposal](docs/fusion/PASSENGER_OPERATIONS_CONCEPT.md).
+  Keep reference sources outside the repository. No third-party execution,
+  module ports, copied assets or live phpVMS access. Verify version and license
+  before evaluating any reuse. The Fusion fare and MEL sources remain unverified.
+  Passenger development and automated operations require separate approval.
 
 ## Rules for this fork
 

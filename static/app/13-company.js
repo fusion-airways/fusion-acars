@@ -36,13 +36,13 @@ async function staffCeo() {
     ${d.location === h.icao ? `<div class="ceo-here">📍 You're here</div>` : `<button class="btn ghost small" type="button" data-travel="${esc(h.icao)}">Travel here</button>`}<div class="ceo-travel" data-travel-box="${esc(h.icao)}"></div></div>`).join("");
   const acc = d.accounts.length ? d.accounts.map(a => `<tr><td><b>${esc(a.shipper)}</b></td><td><span class="tag ${a.tier === "At risk" ? "" : "amber"}">${esc(a.tier)}</span> ${a.score}</td><td>${a.on_time} on time · ${a.late} late · ${a.failed} failed${a.rolled ? ` · <span title="Orders nobody flew before their deadline: −${a.rolled_cost ?? 0} points in total (capped)">${a.rolled} not flown</span>` : ""}</td><td>${a.station ? `Fly to <b>${esc(a.station)}</b>` : "–"}</td></tr>`).join("")
     : `<tr><td colspan="4" class="muted">Every shipper is in good standing. Nobody needs a visit.</td></tr>`;
-  body.innerHTML = `<p class="muted">Your work as CEO. You're at <b>${esc(d.location || "–")}</b>. Arriving at a hub counts as a hub visit, however you get there: fly a PAC flight, ride along on a freighter, buy a commercial ticket or charter a jet (use <b>Travel here</b>). Arriving at a struggling shipper's home station and their standing goes up by ${d.visit_bonus} for ${d.visit_days} days. Company cash: <b>${money(d.cash)}</b>.</p>
-    <h3>Hub visits <span class="muted">(aim for every hub each quarter)</span></h3><div class="ceo-hubs">${hubs}</div>
+  body.innerHTML = `<p class="muted">Your work as CEO. You're at <b>${esc(d.location || "–")}</b>. Arriving at a hub counts as a hub visit, however you get there: fly a ${esc(AIRLINE?.short_name || "PAC")} flight, ride along on a freighter, buy a commercial ticket or charter a jet (use <b>Travel here</b>). Arriving at a struggling shipper's home station and their standing goes up by ${d.visit_bonus} for ${d.visit_days} days. Company cash: <b>${money(d.cash)}</b>.</p>
+    <h3>Hub visits <span class="muted">(aim for every hub each quarter)</span></h3><div class="ceo-hubs">${hubs || '<p class="muted">No hubs have been opened.</p>'}</div>
     <div id="ceoRest"></div>
     ${(() => { const n = d.hub_network; if (!n) return "";
       return `<h3>Hub network <span class="muted">(${n.count} of ${n.max} hubs · opening one costs ${money(n.open_cost)} up front and ${money(n.monthly_cost)} a month)</span></h3>
-      ${n.opened.length ? `<p class="muted">Opened by PAC: ${n.opened.map(o => `<b>${esc(o.icao)}</b> ${esc(o.city)} <button class="btn ghost small" type="button" data-hub-close="${esc(o.icao)}">Close</button>`).join(" · ")}</p>` : ""}
-      <p class="muted" style="margin:4px 0">Where PAC already flies most (last 90 days):</p>
+      ${n.opened.length ? `<p class="muted">Opened by ${esc(AIRLINE?.short_name || "PAC")}: ${n.opened.map(o => `<b>${esc(o.icao)}</b> ${esc(o.city)} <button class="btn ghost small" type="button" data-hub-close="${esc(o.icao)}">Close</button>`).join(" · ")}</p>` : ""}
+      <p class="muted" style="margin:4px 0">Where ${esc(AIRLINE?.short_name || "PAC")} already flies most (last 90 days):</p>
       <div class="row" style="flex-wrap:wrap;gap:8px">${n.candidates.length ? n.candidates.map(c => `<button class="btn ghost small" type="button" data-hub-open="${esc(c.icao)}" title="${c.arrivals_90d} arrivals by ${c.pilots} pilots in 90 days">Open ${esc(c.icao)} · ${esc(c.city)} (${c.arrivals_90d} arr.)</button>`).join("") : `<span class="muted">No candidates yet.</span>`}</div>
       <div class="row" style="gap:8px;margin-top:8px"><input id="hubIcao" placeholder="Or any airport ICAO" maxlength="4" style="max-width:170px;text-transform:uppercase"><button class="btn small" type="button" id="hubOpenBtn">Open hub</button></div>`; })()}
     <h3>Key accounts that need you</h3><div class="table-wrap"><table class="fin-table"><thead><tr><th>Shipper</th><th>Standing</th><th>Last 90 days</th><th>Visit</th></tr></thead><tbody>${acc}</tbody></table></div>
@@ -50,15 +50,15 @@ async function staffCeo() {
     ${d.letter.posted ? `<p class="notice">Posted ${cDate(d.letter.posted)}${d.letter.discord_at ? ` and announced in Discord ${cDate(d.letter.discord_at)}` : ""}. This is the letter as you posted it: edit and post it again to replace it.${d.letter.fresh_draft ? ` <button class="btn ghost small" id="ceoFresh" type="button">Start over from a fresh draft</button>` : ""}</p>` : `<p class="muted">Drafted from last month's real numbers. Edit it to sound like you, then post it.</p>`}
     <textarea id="ceoLetter" rows="18" style="width:100%">${esc(d.letter.draft)}</textarea>
     <p class="row" style="align-items:center;gap:14px"><button class="btn" id="ceoPost" type="button">${d.letter.posted ? "Post the changes" : "Post the letter"}</button>
-      ${d.letter.discord_ready ? `<label><input type="checkbox" id="ceoDiscord"${d.letter.discord_at ? "" : " checked"}> Announce it in Discord${d.letter.discord_at ? " again" : ""}</label>` : `<span class="muted">Discord: the PAC bot isn't connected, so the letter goes on the site only.</span>`}</p>
+      ${d.letter.discord_ready ? `<label><input type="checkbox" id="ceoDiscord"${d.letter.discord_at ? "" : " checked"}> Announce it in Discord${d.letter.discord_at ? " again" : ""}</label>` : `<span class="muted">Discord: the ${esc(AIRLINE?.short_name || "PAC")} bot isn't connected, so the letter goes on the site only.</span>`}</p>
     <p class="muted" style="font-size:13px">A posted letter is pinned at the top of the home page for 3 weeks (pilots and visitors), and stays in Company news after that.</p>
     <h3>Pilot of the month</h3>${d.awards.length ? `<ul>${d.awards.map(a => `<li><b>${esc(new Date(a.month + "-02").toLocaleString("en-US", { month: "long", year: "numeric" }))}:</b> ${a.name ? `${esc(a.name)} · ${a.flights} flights, ${a.hours} h, ${a.smooth} smooth landings` : "nobody flew enough that month"}</li>`).join("")}</ul>` : `<p class="muted">Chosen automatically on the 1st of each month and announced in the news.</p>`}
     <h3>Recent visits</h3>${d.visits.length ? `<ul>${d.visits.map(v => `<li>${cDate(v.time)}: ${v.kind === "hub" ? `hub visit, ${esc(v.place)}` : `account visit to ${esc(v.shipper)} at ${esc(v.place)}`}</li>`).join("")}</ul>` : `<p class="muted">None yet.</p>`}`;
   const openHub = async icao => {
     icao = String(icao || "").toUpperCase().trim(); if (!icao) return;
     const n = d.hub_network || {};
-    if (!confirm(`Open a PAC hub at ${icao}? It costs ${money(n.open_cost)} now and ${money(n.monthly_cost)} a month in station costs.`)) return;
-    try { const r = await api("/api/staff/ceo/hub", { method: "POST", body: { icao } }); toast(`${r.city} is now a PAC hub.`); location.reload(); }
+    if (!confirm(`Open a ${AIRLINE?.short_name || "PAC"} hub at ${icao}? It costs ${money(n.open_cost)} now and ${money(n.monthly_cost)} a month in station costs.`)) return;
+    try { const r = await api("/api/staff/ceo/hub", { method: "POST", body: { icao } }); toast(`${r.city} is now a ${AIRLINE?.short_name || "PAC"} hub.`); location.reload(); }
     catch (e) { toast(e.message); }
   };
   body.querySelectorAll("[data-hub-open]").forEach(b => b.onclick = () => openHub(b.dataset.hubOpen));
@@ -83,7 +83,7 @@ async function staffCeo() {
       });
     } catch (e) { box.innerHTML = `<div class="notice err">${esc(e.message)}</div>`; }
   });
-  api("/api/crew-rest").then(r => { const h = r.hq, el = $("#ceoRest"); if (el) el.innerHTML = `<h3>KCVG crew rest rooms <span class="muted">(${h.used} of ${h.rooms} beds in use${h.used ? ` · saving $${fmt(h.saved_per_night)} a night in hotels` : ""})</span></h3><p class="muted">${h.guests.length ? h.guests.map(g => esc(g.name || g.pilot_id)).join(", ") : "All rooms free tonight."}</p>`; }).catch(() => { });
+  api("/api/crew-rest").then(r => { const h = r.hq, el = $("#ceoRest"); if (el && h) el.innerHTML = `<h3>KCVG crew rest rooms <span class="muted">(${h.used} of ${h.rooms} beds in use${h.used ? ` · saving $${fmt(h.saved_per_night)} a night in hotels` : ""})</span></h3><p class="muted">${h.guests.length ? h.guests.map(g => esc(g.name || g.pilot_id)).join(", ") : "All rooms free tonight."}</p>`; }).catch(() => { });
   body.insertAdjacentHTML("beforeend", `<div id="growthBox"><p class="muted">Loading network and safety…</p></div>`);
   staffGrowth();
   $("#ceoPost").onclick = async () => {

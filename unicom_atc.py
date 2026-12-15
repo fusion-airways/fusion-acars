@@ -26,6 +26,9 @@ TTL = 60
 
 
 def _fetch(net):
+    import site_mode
+    if site_mode.independent:
+        return []
     url = FEEDS.get(net)
     if not url:
         return []

@@ -59,6 +59,10 @@ function planeIcon(f, sel) {
     html: `<svg viewBox="0 0 32 32" width="30" height="30" style="transform:rotate(${f.hdg || 0}deg)"><path d="M16 2l2.4 9.6 10.6 6v2.6l-10.6-3.2-.8 7.4 3.6 2.6V29L16 27.6 10.8 29v-2l3.6-2.6-.8-7.4-10.6 3.2v-2.6l10.6-6z" fill="${col}" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>` });
 }
 function openLive() {
+  if (AIRLINE && !S.airframes.length) {
+    $("#liveRoot").innerHTML = operatorPanel("Live map", "No aircraft are in service. External map tiles are disabled.");
+    return;
+  }
   const root = $("#liveRoot");
   if (!S.live) {
     root.innerHTML = `<div class="profile-bar"><h1>Live map</h1><span class="muted" id="liveCount">Looking for PAC flights…</span></div>
@@ -336,6 +340,7 @@ async function confirmReposition(preselect, after, destination) {
 
 /* ================= Finance ================= */
 const money = (v, dec = false) => { if (v == null || isNaN(v)) return "–"; const a = Math.abs(v), sg = v < 0 ? "−" : "";
+  if (AIRLINE) return `${AIRLINE.currency} ${fmt(v)}`;
   return a >= 1e6 ? `${sg}$${(a / 1e6).toFixed(a >= 1e7 ? 1 : 2)}M` : a >= 1e4 && !dec ? `${sg}$${Math.round(a / 1000)}k` : `${sg}$${Math.round(a).toLocaleString("en-US")}`; };
 const moneyCls = v => v > 0 ? "pos-money" : v < 0 ? "neg-money" : "";
 const COST_NAMES = { fuel: "Fuel", ownership: "Aircraft ownership", maintenance: "Maintenance", crew: "Crew", overhead: "Overhead", landing_fees: "Landing fees",
@@ -364,7 +369,7 @@ function renderFinance(f) {
   })() : `<p class="muted" style="padding:20px">The cash chart starts with your first accepted flight.</p>`;
   if (f.summary) {        // pilots: how the airline is doing and their share of it; staff see the full books
     $("#financeRoot").innerHTML = `
-    <div class="profile-bar"><h1>Finance</h1><span class="muted">How Pagani Air Cargo is doing</span></div>
+    <div class="profile-bar"><h1>Finance</h1><span class="muted">${esc(AIRLINE?.name || "Pagani Air Cargo")}</span></div>
     <div class="fin-hero">
       <div class="cash"><span>Company cash</span><b>${money(f.cash)}</b><span style="margin-top:4px">started with ${money(f.starting_capital)}</span></div>
       <div><span>Profit this month</span><b class="${moneyCls(mth.profit)}">${money(mth.profit)}</b><span>${mth.flights} operations${mth.ferries ? ` · ${mth.ferries} auto ferries` : ""}</span></div>
@@ -381,7 +386,7 @@ function renderFinance(f) {
     <td class="r">${money(r.revenue)}</td><td class="r">${money(r.cost)}</td><td class="r ${moneyCls(r.profit)}"><b>${money(r.profit)}</b></td><td class="r">${r.revenue ? Math.round(r.profit / r.revenue * 100) + "%" : "–"}</td>
     <td class="r ${moneyCls(r.profit)}">${r.block_h ? money(r.profit / r.block_h, true) : "–"}</td></tr>`).join("");
   $("#financeRoot").innerHTML = `
-  <div class="profile-bar"><h1>Finance</h1><span class="muted">Jet fuel $${Number(f.fuel_price).toFixed(2)}/gal · change prices in Staff › Site and rules</span></div>
+  <div class="profile-bar"><h1>Finance</h1><span class="muted">${AIRLINE ? esc(AIRLINE.name) + " · " : ""}Jet fuel ${AIRLINE ? AIRLINE.currency + " " : "$"}${Number(f.fuel_price).toFixed(2)}/gal · change prices in Staff › Site and rules</span></div>
   <div class="fin-hero">
     <div class="cash"><span>Company cash</span><b>${money(f.cash)}</b><span style="margin-top:4px">started with ${money(f.starting_capital)}${f.profit_share_paid ? ` · ${money(f.profit_share_paid)} shared with pilots` : ""}</span></div>
     <div><span>Profit this month</span><b class="${moneyCls(mth.profit)}">${money(mth.profit)}</b><span>${mth.flights} operations${mth.ferries ? ` · ${mth.ferries} auto ferries` : ""}</span></div>
@@ -391,7 +396,7 @@ function renderFinance(f) {
   </div>
   <div class="chart-box"><h3>Company cash</h3>${cashChart}</div>
   ${plStatement(f.statements)}
-  ${f.insurance ? `<section class="panel"><h2>Insurance</h2><p class="panel-sub">Hull and liability cover: <b>${money(f.insurance.monthly)}</b> a month for the fleet. After an incident PAC pays only the deductible (${money(f.insurance.deductible.wide)} widebody, ${money(f.insurance.deductible.narrow)} narrowbody); the insurer pays the rest. ${f.insurance.claims_12m ? `${f.insurance.claims_12m} claim${f.insurance.claims_12m === 1 ? "" : "s"} in the last 12 months add ${f.insurance.loading_pct}% to the premium.` : "No claims in the last 12 months."} ${esc(f.insurance.note)}</p>
+  ${f.insurance ? `<section class="panel"><h2>Insurance</h2><p class="panel-sub">Hull and liability cover: <b>${money(f.insurance.monthly)}</b> a month for the fleet. After an incident ${esc(AIRLINE?.short_name || "PAC")} pays only the deductible (${money(f.insurance.deductible.wide)} widebody, ${money(f.insurance.deductible.narrow)} narrowbody); the insurer pays the rest. ${f.insurance.claims_12m ? `${f.insurance.claims_12m} claim${f.insurance.claims_12m === 1 ? "" : "s"} in the last 12 months add ${f.insurance.loading_pct}% to the premium.` : "No claims in the last 12 months."} ${esc(f.insurance.note)}</p>
     <div class="table-wrap" style="border:0"><table class="fin-table"><thead><tr><th>Type</th><th class="r">Aircraft</th><th class="r">Value each</th><th class="r">Premium / month</th></tr></thead><tbody>${f.insurance.lines.map(l => `<tr><td>${esc(l.name)}</td><td class="r">${l.aircraft}</td><td class="r">${money(l.value)}</td><td class="r">${money(l.monthly)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}
   <div class="fin-grid">
     <section class="panel"><h2>By aircraft type</h2>

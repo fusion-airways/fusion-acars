@@ -12,6 +12,17 @@ function gcnm(a, b) {
     if (!a.signed_in && a.badge_every_visit && !/password=1/.test(location.search) && !location.hash.startsWith("#set-password")) { location.replace("/badge-login"); return; }
     S.me = a.pilot; S.authPilot = a.pilot; S.setupNeeded = a.setup_needed;
     applyAuth();
+    if (AIRLINE) {
+      $("#signinDlg h2").textContent = `Sign in to ${AIRLINE.short_name}`;
+      $("#si_id").placeholder = "Pilot ID";
+      if (a.setup_needed) {
+        $("#signInBtn").hidden = true;
+        $("#view-home").hidden = false;
+        $("#homeRoot").innerHTML = operatorPanel("Administrator setup required",
+          "Run the init-admin command on the server, then reload this page to sign in.");
+        return;
+      }
+    }
     if (a.setup_needed) { openSetup(a.founder_id); return; }            // first time: secure the airline
     const inv = location.hash.match(/^#set-password=([\w-]+)/);
     if (inv) { history.replaceState(null, "", location.pathname); openInvite(inv[1]); }
@@ -82,7 +93,7 @@ function applyAuth() {
 function authErr(el, msg) { const e = $(el); e.textContent = msg || ""; e.hidden = !msg; }
 function openSignIn(why = null, next = null) {
   S.afterSignIn = next;
-  $("#signinWhy").textContent = why || (next ? "Sign in to continue. Pilots sign in with their PAC pilot ID." : "Pilots sign in with their PAC pilot ID.");
+  $("#signinWhy").textContent = why || (AIRLINE ? "Use your pilot ID and password." : next ? "Sign in to continue. Pilots sign in with their PAC pilot ID." : "Pilots sign in with their PAC pilot ID.");
   authErr("#signinErr", "");
   const d = $("#signinDlg"); if (!d.open) d.showModal();
   setTimeout(() => ($("#si_id").value ? $("#si_pw") : $("#si_id")).focus(), 50);

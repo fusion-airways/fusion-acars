@@ -42,6 +42,11 @@ function aogBoard() {
   </section>`;
 }
 function renderFleet() {
+  if (AIRLINE && !S.airframes.length) {
+    $("#fleetRoot").innerHTML = operatorPanel("Fleet", "No aircraft have been acquired or leased.",
+      `<h2>Reference types</h2><p class="muted">${fleetCodes().map(esc).join(" · ")}</p>`);
+    return;
+  }
   const all = fleetCodes(), st = S.fleetStats || {};
   const divNames = divisions().map(d => d.name);
   const bySim = S.fleetSim === "All" ? all : all.filter(k => (S.fleet[k].sim || "MSFS").includes(S.fleetSim));

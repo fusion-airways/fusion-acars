@@ -9,5 +9,8 @@ import os
 NOTE = "This is PAC's test site: it never sends Discord posts, emails, Hoppie messages or SayIntentions updates."
 
 
+independent = False
+
+
 def staging():
-    return os.environ.get("PAC_STAGING", "").strip().lower() in ("1", "true", "yes")
+    return independent or os.environ.get("PAC_STAGING", "").strip().lower() in ("1", "true", "yes")

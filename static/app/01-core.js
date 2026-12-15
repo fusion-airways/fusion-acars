@@ -4,6 +4,12 @@ function displayPhoto(src, width = 800) {
 }
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const AIRLINE = JSON.parse($('meta[name="airline"]')?.content || "null");
+function operatorPanel(heading, message, actions = "") {
+  return `<section class="panel" style="padding:clamp(20px,5vw,60px);margin:28px auto;max-width:840px">
+    <p class="muted" style="font-weight:700;letter-spacing:.1em;text-transform:uppercase">${esc(AIRLINE.name)}</p>
+    <h1>${esc(heading)}</h1><p style="line-height:1.6;max-width:62ch">${esc(message)}</p>${actions}</section>`;
+}
 // a PAC air waybill number opens its public tracking page (pac-va.com/track/901-10000123)
 const trackAwb = a => /^\d{3}-\d{8}$/.test(a || "") ? `<a class="mono awb-track" href="/track/${a}" target="_blank" rel="noopener" title="Open the public tracking page">${esc(a)}</a>` : esc(a);
 const fmt = n => n == null || isNaN(n) ? "–" : Math.round(n).toLocaleString("en-US");
@@ -174,7 +180,7 @@ function renderPilot() {
   $("#pilotLabel").innerHTML = `${esc(displayName(p))}<small class="pid"> · ${esc(p.pilot_id || S.settings.pilot_id)}</small>`;
   $("#pilotThumb").src = p.photo || "/static/pilot-photo.jpg";
 }
-function isFounder() { return !!S.me && S.me.id === (S.settings?.pilot_id || "PAC0001"); }
+function isFounder() { return !AIRLINE && !!S.me && S.me.id === (S.settings?.pilot_id || "PAC0001"); }
 async function renderDiscordLink() {
   const el = $("#discordLink"); if (!el) return;
   let d; try { d = await api("/api/discord/me"); } catch (e) { el.hidden = true; return; }

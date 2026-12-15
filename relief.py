@@ -74,6 +74,9 @@ def migrate(con):
 # ---------------------------------------------------------------- GDACS
 def fetch_gdacs(now=None, opener=None):
     """Recent Orange and Red alerts from GDACS, as plain dicts. `opener` lets tests supply the JSON."""
+    import site_mode
+    if site_mode.independent:
+        return []
     now = now or time.time()
     q = {"eventlist": ";".join(EVENT_TYPES), "alertlevel": "Orange;Red",
          "fromdate": time.strftime("%Y-%m-%d", time.gmtime(now - RECENT_DAYS * 86400)),

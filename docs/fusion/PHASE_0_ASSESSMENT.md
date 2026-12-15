@@ -2,6 +2,13 @@
 
 **14 December 2026 · Local simulation development · Owner review**
 
+> **Subsequent Phase 1 update.** The owner accepted baseline `28c5748`.
+> The findings below are preserved as observed at that revision. See the
+> [implementation record](PHASE_1_IMPLEMENTATION.md) for the optional independent
+> profile, first-writer correction, new tests and remaining readiness issues.
+> The later [reference assessment](REFERENCE_PLATFORMS.md) used isolated
+> public snapshots under separate authorization.
+
 The fork is synchronized and runs offline from a new database. **An empty
 database still produces a PAC airline.** Specifying a different founder changes
 the initial account but leaves the Cincinnati base, aircraft, route catalog,

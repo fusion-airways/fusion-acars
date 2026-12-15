@@ -57,6 +57,9 @@ def publish(live, before, after):
 def _run_once():
     import app as A
     import va
+    if A.IDENTITY:
+        print("Commercial generation disabled for independent installations.")
+        return False
     started = time.monotonic()
     # Import initializes the existing application schema, then all expensive work
     # occurs on this private snapshot, never while holding the live write lock.
@@ -123,6 +126,9 @@ def main():
     import signal
     # Lock before importing app, so overlapping manual/timer runs do not race.
     data = worker_data_dir()
+    if os.environ.get("PAC_PROFILE") == "fusion" or (data / "airline.json").exists():
+        print("Commercial generation disabled for independent installations.")
+        return
     with (data / 'mission-worker.lock').open('a') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
