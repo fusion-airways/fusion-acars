@@ -66,6 +66,7 @@ import conflict_zones  # noqa: E402  (restricted and caution airspace)
 BASE = Path(__file__).parent
 RESOURCE_DATA = BASE / "data"
 DATA = Path(os.environ.get("PAC_DATA_DIR") or RESOURCE_DATA).expanduser().resolve()
+DATA.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA / "logbook.db"
 SETTINGS_PATH = DATA / "settings.json"
 BOOKING_PATH = DATA / "booking.json"
@@ -6128,7 +6129,7 @@ def logbook_delete(pid):
 
 
 va.init({"db": db, "settings": settings, "FLEET": FLEET, "MISSIONS": MISSIONS, "ROUTES": ROUTES, "AIRPORTS": AIRPORTS, "PARTNERS": PARTNERS,
-         "airport_obj": airport_obj, "gc_distance_nm": gc_distance_nm, "load_profile": load_profile, "clean_text": clean_text, "recent_aborts": recent_aborts,
+         "airport_obj": airport_obj, "gc_distance_nm": gc_distance_nm, "load_profile": load_profile, "founder_name": DEFAULT_PROFILE["name"], "clean_text": clean_text, "recent_aborts": recent_aborts,
          "num": num, "load_json": load_json, "save_json": save_json, "DATA": DATA, "acars_downloads": lambda: acars_downloads()})
 app.register_blueprint(va.bp)
 import group  # noqa: E402  (Pagani Aviation Group hub feed and PRA division)

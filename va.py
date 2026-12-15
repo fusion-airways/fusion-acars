@@ -306,7 +306,11 @@ def migrate(con):
     st = C["settings"]()
     con.execute("UPDATE pireps SET pilot_id=? WHERE pilot_id IS NULL", (st.get("pilot_id") or "PAC0001",))
     if not con.execute("SELECT 1 FROM pilots LIMIT 1").fetchone():
-        prof = C["load_profile"](st.get("pilot_id") or "PAC0001")
+        # The normal profile view reads career data via another connection.
+        # While migrating we already own SQLite's writer lock.
+        prof = C["load_json"](C["DATA"] / "profile.json", None)
+        if prof is None:
+            prof = {"name": C["founder_name"]}
         con.execute("INSERT INTO pilots (id, name, email, hub, joined, status, checkride, transfer_hours, staff, rank_override) VALUES (?,?,?,?,?,?,?,?,?,?)",
                     (st.get("pilot_id") or "PAC0001", f"{prof.get('name', 'Founder')}", "", "KCVG", time.time(), "Active", "Waived", 0, 1, "Senior Captain"))
     for (pid_,) in con.execute("SELECT id FROM pilots WHERE location IS NULL").fetchall():
