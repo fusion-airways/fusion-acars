@@ -36,6 +36,8 @@ from tracker import FlightRecorder, PHASES, zulu, expected_engines
 import flight_timing
 import volume
 import va
+import airline
+import site_mode
 import analysis
 import dispatch
 import wb
@@ -67,6 +69,13 @@ BASE = Path(__file__).parent
 RESOURCE_DATA = BASE / "data"
 DATA = Path(os.environ.get("PAC_DATA_DIR") or RESOURCE_DATA).expanduser().resolve()
 DATA.mkdir(parents=True, exist_ok=True)
+IDENTITY = airline.load(DATA)
+if IDENTITY and DATA == RESOURCE_DATA.resolve():
+    raise ValueError("Use an isolated PAC_DATA_DIR for Fusion")
+site_mode.independent = bool(IDENTITY)
+if IDENTITY:
+    site_mode.NOTE = "External integrations are disabled for this installation."
+    staff_hoppie.STATIONS = {}
 DB_PATH = DATA / "logbook.db"
 SETTINGS_PATH = DATA / "settings.json"
 BOOKING_PATH = DATA / "booking.json"
@@ -118,10 +127,10 @@ def load_json_file(path, default):
 
 app = Flask(__name__, static_folder=str(BASE / "static"), static_url_path="/static")
 
-MISSIONS = {m["id"]: m for m in json.loads((RESOURCE_DATA / "missions.json").read_text(encoding="utf-8"))}
+MISSIONS = {} if IDENTITY else {m["id"]: m for m in json.loads((RESOURCE_DATA / "missions.json").read_text(encoding="utf-8"))}
 _partners_file = json.loads((RESOURCE_DATA / "partners.json").read_text(encoding="utf-8")) if (RESOURCE_DATA / "partners.json").exists() else {"partners": {}}
-PARTNERS = _partners_file["partners"]
-ROUTES = {r["id"]: r for r in load_json_file(RESOURCE_DATA / "routes.json", [])} if (RESOURCE_DATA / "routes.json").exists() else {}
+PARTNERS = {} if IDENTITY else _partners_file["partners"]
+ROUTES = {} if IDENTITY else {r["id"]: r for r in load_json_file(RESOURCE_DATA / "routes.json", [])} if (RESOURCE_DATA / "routes.json").exists() else {}
 for _r in ROUTES.values():
     if _r.get("gravel_kit"):
         _r["types_only"] = True   # unpaved gravel strip: only the gravel-kit aircraft listed can serve it
@@ -133,6 +142,8 @@ CARGO_TYPES = ["General cargo", "Express parcels", "E-commerce parcels", "Mail",
                "Livestock", "Dangerous goods", "Automotive parts", "Aircraft spares (AOG)", "Electronics",
                "Oversized / heavy machinery", "Valuables", "Military logistics", "Ferry flight (no cargo)"]
 FLEET = json.loads((RESOURCE_DATA / "fleet.json").read_text(encoding="utf-8"))
+if IDENTITY:
+    FLEET = airline.reference_types(FLEET, IDENTITY)
 FLEET_CUSTOM_PATH = DATA / "fleet_custom.json"   # your edits, kept apart so updates don't overwrite them
 FLEET_PHOTO_DIR = DATA / "fleet_photos"
 FLEET_TEXT = ("role", "division", "description", "engines", "crew", "main_deck", "sim", "sim_model", "name", "icao", "simbrief_type",
@@ -146,6 +157,8 @@ TYPE_DEFAULTS = {"sim": "MSFS", "sim_model": "", "role": "", "division": "PAC", 
                  "thumb": "/static/pac-logo.png", "tailstrike_pitch": 11.0, "retired": False,
                  "simbrief_airframe": "",    # a shared SimBrief custom airframe ID (e.g. 277074_1793915409207): plans use its weights
                  "simbrief_airframe_xp": ""}  # PAC's X-Plane airframe for a type flown in both sims (empty: the one above for both)
+if IDENTITY:
+    TYPE_DEFAULTS.update(division=IDENTITY["short_name"], photo=IDENTITY["logo"], thumb=IDENTITY["logo"])
 for _code, _edits in (json.loads(FLEET_CUSTOM_PATH.read_text(encoding="utf-8")) if FLEET_CUSTOM_PATH.exists() else {}).items():
     if _edits.get("deleted"):
         FLEET.pop(_code, None)
@@ -168,7 +181,13 @@ DIVISION_DEFAULT = {"B733F": "PAC Feeder", "B738F": "PAC Feeder",
                     "B722F": "PAC Heritage", "R722F": "PAC Heritage", "B732F": "PAC Heritage", "B742F": "PAC Heritage"}
 
 
+if IDENTITY:
+    DIVISIONS = [{"name": IDENTITY["short_name"], "short": IDENTITY["short_name"], "blurb": "Aircraft reference types"}]
+
+
 def fleet_division(code):
+    if IDENTITY:
+        return FLEET.get(code, {}).get("division") or IDENTITY["short_name"]
     a = FLEET.get(code) or {}
     d = str(a.get("division") or "").strip()
     if d in {x["name"] for x in DIVISIONS}:
@@ -277,7 +296,14 @@ def save_json(path, obj):
 
 
 def settings():
-    return {**DEFAULT_SETTINGS, **load_json(SETTINGS_PATH, {})}
+    st = {**DEFAULT_SETTINGS, **load_json(SETTINGS_PATH, {})}
+    if IDENTITY:
+        st.update(pilot_id="", pilot_name="", source="Demo", starting_capital=IDENTITY["opening_balance"],
+                  filing_icao=IDENTITY["icao"], map_style="offline", mail_from_name=IDENTITY["name"],
+                  discord_staff_role="", discord_pilot_role="", mail_auto_welcome=False, shop_enabled=False,
+                  discord_bot_enabled=False, discord_webhook="", bridge_enabled=False, si_enabled=False,
+                  cargo_orders_enabled=False, directional_cargo_demand=False, auto_ferry_enabled=False)
+    return st
 
 
 SECRET_SETTINGS = ("discord_webhook", "smtp_pass", "si_va_key", "discord_bot_token", "group_feed_key", "bridge_key", "pra_pass_secret")  # never sent to the browser
@@ -310,7 +336,7 @@ def pilot_settings(st=None, pid=None):
     st = dict(st or settings())
     pid = pid or va.current_pilot_id()
     simbrief, prefs = _pilot_prefs(pid)
-    if pid != (st.get("pilot_id") or "PAC0001"):
+    if IDENTITY or pid != (st.get("pilot_id") or "PAC0001"):
         for k in PERSONAL_IDS:
             st[k] = ""
     for k in PERSONAL_SETTINGS:
@@ -343,6 +369,7 @@ def prepare_database(con):
     """Serialize schema changes across processes and commit before publishing readiness."""
     with con:
         con.execute("BEGIN IMMEDIATE")
+        airline.bind(con, IDENTITY)
         con.execute("""CREATE TABLE IF NOT EXISTS pireps (
             id INTEGER PRIMARY KEY AUTOINCREMENT, filed_at REAL, mission_id TEXT, mission_title TEXT, category TEXT,
             flight_number TEXT, aircraft TEXT, registration TEXT, dep TEXT, arr TEXT, planned_arr TEXT,
@@ -350,6 +377,9 @@ def prepare_database(con):
             landing_rate REAL, landing_g REAL, score INTEGER, grade TEXT, status TEXT, points INTEGER,
             demo INTEGER, source TEXT, remarks TEXT, detail TEXT)""")
         va.migrate(con)
+        if IDENTITY:
+            import company
+            company.migrate(con)
         system_flights.migrate(con)
         con.execute("""UPDATE bookings SET requested_at=COALESCE(
             CASE WHEN json_valid(data) THEN json_extract(data,'$.requested_at') END, ?) WHERE requested_at IS NULL""",
@@ -517,6 +547,8 @@ def ofp_prefile(raw):
 
 
 def fetch_simbrief(s) -> dict:
+    if IDENTITY:
+        raise ValueError("SimBrief is disabled.")
     if s.get("simbrief_userid"):
         q = {"userid": s["simbrief_userid"]}
     elif s.get("simbrief_username"):
@@ -547,6 +579,8 @@ SB_OFP_ID = re.compile(r"^[0-9]{10}_[A-Za-z0-9]{10}$")
 
 
 def simbrief_api_key():
+    if IDENTITY:
+        return ""
     k = os.environ.get("PAC_SIMBRIEF_API_KEY", "").strip()
     if not k:
         try:
@@ -558,6 +592,8 @@ def simbrief_api_key():
 
 def fetch_simbrief_ofp_id(ofp_id) -> dict:
     """The OFP SimBrief generated through the API, by its id."""
+    if IDENTITY:
+        raise ValueError("SimBrief is disabled.")
     if not SB_OFP_ID.match(str(ofp_id or "")):
         raise ValueError("That isn't a SimBrief plan id.")
     url = f"https://www.simbrief.com/ofp/flightplans/xml/{ofp_id}.xml"
@@ -1097,7 +1133,7 @@ def build_charter(spec):
     prio = spec.get("priority") if spec.get("priority") in ("Standard", "High", "Critical") else "Standard"
     fn = "".join(ch for ch in str(spec.get("flight_number") or "").upper() if ch.isalnum())[:7]
     if not fn:
-        fn = f"PAC{8000 + int(time.time() * 1000) % 1000}"
+        fn = (IDENTITY["flight_prefix"] if IDENTITY else "PAC") + f"{8000 + int(time.time() * 1000) % 1000}"
     elif fn.isdigit():
         fn = "PAC" + fn
     cargo = clean_text(spec.get("cargo"), 80) or "General cargo"
@@ -1393,6 +1429,8 @@ PROFILES_DIR = DATA / "profiles"   # every other pilot's profile and photo; the 
 
 
 def founder_pid():
+    if IDENTITY:
+        return ''
     return load_json(SETTINGS_PATH, {}).get("pilot_id") or "PAC0001"
 
 
@@ -1427,6 +1465,8 @@ def load_profile(pid=None):
     """A pilot's profile: the founder's is the airline's public face (profile.json); every other pilot has their own,
     starting from their pilot record."""
     pid = _profile_pid(pid)
+    if IDENTITY and not pid:
+        return {}
     if pid == founder_pid():
         p = load_json(PROFILE_PATH, None)
         if p is None:
@@ -1441,7 +1481,7 @@ def load_profile(pid=None):
         return p
     row = _pilot_row(pid) or {}
     p = load_json(PROFILES_DIR / f"{pid}.json", None) or {
-        "title": "PAC line pilot", "callsign": "PAGANI", "bio": "", "credentials": [], "type_ratings": [],
+        "title": "Line pilot" if IDENTITY else "PAC line pilot", "callsign": AIRLINE_CALLSIGN, "bio": "", "credentials": [], "type_ratings": [],
         "base": row.get("hub") or "", "secondary_base": "", "photo": "/static/pilot-photo-default.svg",
         "member_since": time.strftime("%Y-%m-%d", time.gmtime(row["joined"])) if row.get("joined") else ""}
     try:
@@ -1473,14 +1513,14 @@ def with_flair(p):
         return p
 
 
-AIRLINE_CALLSIGN = "PAGANI"
+AIRLINE_CALLSIGN = IDENTITY["callsign"] if IDENTITY else "PAGANI"
 
 
 def filing_icao(st=None):
     """The three-letter code PAC flights are filed under on VATSIM and IVAO. PAC stays the airline's own prefix on the
     website (PAC9613); on the networks the same flight is PGI9613, spoken "Pagani 9613" (CALLSIGN PAGANI in remarks)."""
     code = str((st or settings()).get("filing_icao") or "").strip().upper()
-    return code if re.fullmatch(r"[A-Z]{3}", code) else "PGI"
+    return code if re.fullmatch(r"[A-Z]{3}", code) else ("" if IDENTITY else "PGI")
 
 
 def partner_tail(m, ac):
@@ -1499,7 +1539,7 @@ def site_flight_number(ofp, mission_id):
         return mission_id
     airline = str(ofp.get("airline") or "").upper()
     if not airline or airline == filing_icao():
-        airline = "PAC"
+        airline = IDENTITY["flight_prefix"] if IDENTITY else "PAC"
     return f"{airline}{ofp.get('flight_number')}"
 
 
@@ -1767,9 +1807,13 @@ def no_stale_app_files(resp):
     elif request.path.startswith(("/static/fonts/", "/static/ranks/", "/static/partners/", "/static/vendor/", "/static/illustrations/",
                                   "/static/tools/")) and resp.status_code == 200:
         resp.headers["Cache-Control"] = "public, max-age=604800"   # fonts, map library, rank insignia and partner logos rarely change
+    if IDENTITY:
+        resp.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'")
     if STAGING:
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"      # the test copy never shows up in search results
-        if resp.status_code == 200 and resp.mimetype == "text/html":
+        if not IDENTITY and resp.status_code == 200 and resp.mimetype == "text/html":
             _mark_test_page(resp)
     return resp
 
@@ -1816,7 +1860,10 @@ def api_error(e):
 
 
 @app.get("/")
+@app.get("/static/index.html")
 def index():
+    if IDENTITY:
+        return airline.render_index((BASE / "static/index.html").read_text(encoding="utf-8"), IDENTITY)
     return send_from_directory(app.static_folder, "index.html")
 
 
@@ -1857,7 +1904,7 @@ def academy_file(name):
     return send_from_directory(ACADEMY_DIR, name, max_age=0 if name in ("pac-sample-awb.pdf", "pac-sample-manifest.pdf") else 86400)
 
 
-SITE_URL = "https://pac-va.com"
+SITE_URL = "" if IDENTITY else "https://pac-va.com"
 
 
 @app.get("/robots.txt")
@@ -1887,7 +1934,7 @@ _STATIC_ESTIMATES = {}   # bootstrap: freight estimates for routes and tour legs
 def bootstrap():
     import auth
     if not auth.current():  # visitors: what the public pages need, nothing personal
-        prof = load_profile(founder_pid())
+        prof = {} if IDENTITY else load_profile(founder_pid())
         return jsonify({"guest": True, "missions": [], "partners": PARTNERS, "fleet": serialize_fleet(), "divisions": DIVISIONS, "settings": {}, "phases": PHASES, "hubs": __import__("hubs").names(), "booking": None,
                         "routes": [], "cargo_types": CARGO_TYPES, "airframes": va.airframes(), "tour_legs": [], "tours": va.TOURS,
                         "featured": va.featured_routes(), "active_events": va.active_events(), "career": None, "ranks": va.ranks_effective(),
@@ -2048,6 +2095,10 @@ def save_settings():
     b = request.json or {}
     pid = va.current_pilot_id()
     airline = [k for k in DEFAULT_SETTINGS if k in b and k not in PERSONAL_SETTINGS and k not in STAFF_ONLY_SETTINGS]
+    if IDENTITY:
+        locked = {"pilot_id", "pilot_name", "filing_icao", "starting_capital", "si_va_key", "si_enabled",
+                  "discord_bot_enabled", "discord_bot_token", "discord_webhook", "auto_ferry_enabled"}
+        airline = [k for k in airline if k not in locked]
     if airline and not auth.is_staff():
         return jsonify({"error": "That's for staff only."}), 403
     if "directional_cargo_demand" in airline and type(b["directional_cargo_demand"]) is not bool:
@@ -3218,7 +3269,7 @@ def dispatch_hoppie_auto():
 @app.get("/api/staff/hoppie")
 def staff_hoppie_status():
     import hoppie
-    return jsonify({"configured": bool(hoppie.logon(DATA)), "station": hoppie.STATION})
+    return jsonify({"configured": bool(hoppie.logon(DATA)), "station": "" if IDENTITY else hoppie.STATION})
 
 
 @app.post("/api/staff/hoppie")
@@ -3487,7 +3538,7 @@ def all_bookings():
 
 def migrate_booking_file():
     """PAC used to keep one booking for the whole site. Move it to the pilot who made it, once."""
-    if not BOOKING_PATH.exists():
+    if IDENTITY or not BOOKING_PATH.exists():
         return
     b = load_json(BOOKING_PATH, None)
     if b:
@@ -3710,7 +3761,7 @@ def staff_backup_now():
 
 def restore_flight_state():
     """At startup, bring back every pilot's in-progress flight."""
-    if FLIGHT_STATE_PATH.exists():                      # the old single-pilot file
+    if not IDENTITY and FLIGHT_STATE_PATH.exists():     # the old single-pilot file
         try:
             pid0 = settings().get("pilot_id") or "PAC0001"
             FLIGHT_STATE_PATH.replace(flight_state_path(pid0))
@@ -5429,7 +5480,7 @@ def _insurance_policy():
 def finance():
     import datetime as _dt
     s = settings()
-    start = float(s.get("starting_capital") or economics.DEFAULT_START_CAPITAL)
+    start = float(s["starting_capital"] if s.get("starting_capital") not in (None, "") else economics.DEFAULT_START_CAPITAL)
     import company
     staff = auth.is_staff()
     with db() as con:
@@ -5919,6 +5970,8 @@ def badge_login_page():
 
 @app.get("/network")
 def network_page():
+    if IDENTITY:
+        return airline.render_index((BASE / "static/network.html").read_text(encoding="utf-8"), IDENTITY)
     return send_from_directory(app.static_folder, "network.html")
 
 
@@ -6002,6 +6055,8 @@ def radio_page():
 @app.get("/track/<path:awb>")
 def track_page(awb=None):
     """The public tracking page: pac-va.com/track/901-10000123 can be shared with anyone."""
+    if IDENTITY:
+        return airline.render_index((BASE / "static/track.html").read_text(encoding="utf-8"), IDENTITY)
     return send_from_directory(app.static_folder, "track.html")
 
 
@@ -6128,8 +6183,8 @@ def logbook_delete(pid):
     return jsonify({"ok": True})
 
 
-va.init({"db": db, "settings": settings, "FLEET": FLEET, "MISSIONS": MISSIONS, "ROUTES": ROUTES, "AIRPORTS": AIRPORTS, "PARTNERS": PARTNERS,
-         "airport_obj": airport_obj, "gc_distance_nm": gc_distance_nm, "load_profile": load_profile, "founder_name": DEFAULT_PROFILE["name"], "clean_text": clean_text, "recent_aborts": recent_aborts,
+va.init({"identity": IDENTITY, "db": db, "settings": settings, "FLEET": FLEET, "MISSIONS": MISSIONS, "ROUTES": ROUTES, "AIRPORTS": AIRPORTS, "PARTNERS": PARTNERS,
+         "airport_obj": airport_obj, "gc_distance_nm": gc_distance_nm, "load_profile": load_profile, "founder_name": IDENTITY["acars_company"] if IDENTITY else DEFAULT_PROFILE["name"], "clean_text": clean_text, "recent_aborts": recent_aborts,
          "num": num, "load_json": load_json, "save_json": save_json, "DATA": DATA, "acars_downloads": lambda: acars_downloads()})
 app.register_blueprint(va.bp)
 import group  # noqa: E402  (Pagani Aviation Group hub feed and PRA division)
@@ -6220,7 +6275,7 @@ app.secret_key = _secret_key()
 # On a public server (PAC_PUBLIC=1) PAC runs behind a web server that provides HTTPS: cookies are then marked
 # secure, and the real visitor address is read from the proxy so sign-in rate limiting works.
 PUBLIC_MODE = os.environ.get("PAC_PUBLIC", "").strip().lower() in ("1", "true", "yes")
-app.config.update(SESSION_COOKIE_NAME="pac_session", SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+app.config.update(SESSION_COOKIE_NAME=(IDENTITY["identifier"] + "_session" if IDENTITY else "pac_session"), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=PUBLIC_MODE,
                   MAX_CONTENT_LENGTH=int(os.environ.get("PAC_MAX_UPLOAD_MB", "2048")) * 1024 * 1024,
                   PERMANENT_SESSION_LIFETIME=_dt_auth.timedelta(days=auth.SESSION_DAYS))
@@ -6239,9 +6294,24 @@ def security_headers(resp):
     if PUBLIC_MODE:
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     return resp
-auth.init({"db": db, "settings": settings, "load_json": load_json, "DATA": DATA})
+if IDENTITY:
+    airline.register_setup(app, db)
+auth.init({"identity": IDENTITY, "db": db, "settings": settings, "load_json": load_json, "DATA": DATA})
 app.register_blueprint(auth.bp)
 app.before_request(auth.gatekeeper)
+
+
+@app.before_request
+def independent_services():
+    if not IDENTITY:
+        return
+    external = ("/api/staff/partner-photos/", "/api/group/", "/api/bot/")
+    writes = ("/api/staff/mail", "/api/staff/hoppie", "/api/dispatch/hoppie", "/api/sayintentions/",
+              "/api/acars/app/sayintentions")
+    if request.path.startswith(external) or (request.method == "POST" and request.path.startswith(writes)):
+        return jsonify({"error": "External services are disabled for this installation."}), 403
+
+
 import speedup  # noqa: E402  (short cache for start-up data, browser caching)
 speedup.init(app, bootstrap_stamp=bootstrap_cargo_stamp, principal=auth.current)
 
@@ -6280,6 +6350,8 @@ import engagement
 engagement.register(app, globals())
 va.C["secret"] = app.secret_key
 import hubs as _hubs
+if IDENTITY:
+    _hubs.CORE = {}
 try:
     with db() as _con:
         _hubs.load(_con)
@@ -6318,21 +6390,23 @@ if __name__ == "__main__":
     if paid:
         print(f"  Paid {len(paid)} earlier flights into your pilot wallet (${sum(x['total'] for x in paid):,.0f}).")
     restore_flight_state()
-    threading.Thread(target=ofp_watcher, daemon=True).start()
-    for station in staff_hoppie.STATIONS:
-        threading.Thread(target=hoppie_watcher, args=(station,), daemon=True).start()
-    bridge.load_partners()          # members' networks from the last sync, so dispatch can add their freight at once
-    threading.Thread(target=bridge.watcher, daemon=True).start()
+    if not IDENTITY:
+        threading.Thread(target=ofp_watcher, daemon=True).start()
+        for station in staff_hoppie.STATIONS:
+            threading.Thread(target=hoppie_watcher, args=(station,), daemon=True).start()
+        bridge.load_partners()          # members' networks from the last sync, so dispatch can add their freight at once
+        threading.Thread(target=bridge.watcher, daemon=True).start()
     port = int(os.environ.get("PAC_PORT", "5050"))
-    host = os.environ.get("PAC_HOST", "127.0.0.1")
+    host = "127.0.0.1" if IDENTITY else os.environ.get("PAC_HOST", "127.0.0.1")
+    operator = IDENTITY["name"] if IDENTITY else "Pagani Air Cargo"
     if PUBLIC_MODE:
         try:
             from waitress import serve as _serve
         except ImportError:
             print("\n  Public mode needs waitress:  pip install waitress\n")
             raise SystemExit(1)
-        print(f"\n  Pagani Air Cargo serving on {host}:{port} (public mode, behind a web server providing HTTPS)\n")
+        print(f"\n  {operator} serving on {host}:{port} (public mode, behind a web server providing HTTPS)\n")
         _serve(app, host=host, port=port, threads=12, ident="PAC")
     else:
-        print(f"\n  Pagani Air Cargo ACARS running at http://localhost:{port}\n")
+        print(f"\n  {operator} ACARS running at http://localhost:{port}\n")
         app.run(host=host, port=port, debug=False, threaded=True)

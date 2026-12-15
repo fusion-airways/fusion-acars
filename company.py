@@ -122,7 +122,8 @@ def migrate(con):
     con.execute("CREATE TABLE IF NOT EXISTS roles (pilot_id TEXT, role TEXT, note TEXT, since REAL, PRIMARY KEY (pilot_id, role))")
     con.execute("""CREATE TABLE IF NOT EXISTS company_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, time REAL, kind TEXT, amount REAL,
         description TEXT, ref TEXT, by_pilot TEXT)""")
-    if not con.execute("SELECT 1 FROM roles WHERE role='ceo'").fetchone():
+    if (not con.execute("SELECT 1 FROM roles WHERE role='ceo'").fetchone()
+            and not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='airline_installation'").fetchone()):
         con.execute("INSERT OR IGNORE INTO roles (pilot_id, role, note, since) VALUES (?,?,?,?)", (OWNER, "ceo", "Founder", time.time()))
 
 

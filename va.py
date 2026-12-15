@@ -231,7 +231,14 @@ BADGES = [
 # ---------------------------------------------------------------- setup
 def init(ctx):
     C.update(ctx)
-    global TOUR_LEGS
+    global TOUR_LEGS, TOURS, ROTATIONS, HOME_BASE, CHECKRIDE_ID, DEFAULT_SITE
+    identity = C.get("identity")
+    if identity:
+        TOURS, ROTATIONS = [], []
+        HOME_BASE = CHECKRIDE_ID = ""
+        DEFAULT_SITE = {k: False if isinstance(v, bool) else "" for k, v in DEFAULT_SITE.items()}
+        DEFAULT_SITE.update(contact_email=identity["contact"], letters_from=identity["acars_company"],
+                            tagline=identity["name"])
     TOUR_LEGS = build_tour_legs()
     TOUR_LEGS.update(build_rotation_legs())   # rotation legs are looked up wherever tour legs are
 
@@ -276,7 +283,7 @@ def migrate(con):
         time REAL, cleared_time REAL, cleared_by TEXT, note TEXT)""")
     con.execute("""CREATE TABLE IF NOT EXISTS news (id INTEGER PRIMARY KEY AUTOINCREMENT, time REAL, kind TEXT, title TEXT, body TEXT,
         important INTEGER DEFAULT 0, expires REAL, author TEXT)""")
-    if not con.execute("SELECT 1 FROM news LIMIT 1").fetchone():
+    if not C.get("identity") and not con.execute("SELECT 1 FROM news LIMIT 1").fetchone():
         now = time.time()
         con.executemany("INSERT INTO news (time, kind, title, body, important, expires, author) VALUES (?,?,?,?,?,?,?)", [
             (now - 3600, "news", "Partner crew requests are live",
@@ -303,6 +310,8 @@ def migrate(con):
         amount REAL, description TEXT, pirep_id INTEGER)""")
     con.execute("""CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, day TEXT, kind TEXT, data TEXT, status TEXT, pilot_id TEXT, created REAL)""")
     con.execute("""CREATE TABLE IF NOT EXISTS urgent (id TEXT PRIMARY KEY, data TEXT, created REAL, expires REAL, status TEXT, pilot_id TEXT)""")
+    if C.get("identity"):
+        return  # The remaining block is legacy operator data, not schema.
     st = C["settings"]()
     con.execute("UPDATE pireps SET pilot_id=? WHERE pilot_id IS NULL", (st.get("pilot_id") or "PAC0001",))
     if not con.execute("SELECT 1 FROM pilots LIMIT 1").fetchone():
@@ -329,7 +338,7 @@ def migrate(con):
 
 
 def current_pilot_id():
-    """The signed-in pilot for this request; outside a request (background jobs), the founder."""
+    """The signed-in pilot for this request; outside a request, only legacy installations fall back to a founder."""
     try:
         from flask import has_request_context
         if has_request_context():
@@ -339,7 +348,7 @@ def current_pilot_id():
                 return pid
     except Exception:
         pass
-    return C["settings"]().get("pilot_id") or "PAC0001"
+    return "" if C.get("identity") else C["settings"]().get("pilot_id") or "PAC0001"
 
 
 def today():
@@ -1450,7 +1459,9 @@ def station_list(pilot_id):
     """PAC's stations: the route network, the hubs, partner hubs and anywhere the pilot has flown."""
     import stations as SG
     A = C["AIRPORTS"]
-    codes = set(_stations()) | set(LIVE_HUBS) | {p["hub"] for p in C["PARTNERS"].values()} | set(SG.GUIDES)
+    codes = set(_stations()) | set(LIVE_HUBS) | {p["hub"] for p in C["PARTNERS"].values()}
+    if not C.get("identity"):
+        codes.update(SG.GUIDES)
     counts = {}
     with C["db"]() as con:
         for r in con.execute("SELECT dep, arr FROM pireps WHERE pilot_id=? AND demo=0 AND review_status!='Rejected'", (pilot_id,)):
@@ -1464,7 +1475,7 @@ def station_list(pilot_id):
         if not a:
             continue
         out.append({"icao": i, "iata": a.get("iata"), "name": a["name"], "city": a.get("city"), "country": a.get("country"),
-                    "continent": a.get("continent"), "hub": i in LIVE_HUBS, "main_hub": i == "KCVG", "partner_hub": phub.get(i),
+                    "continent": a.get("continent"), "hub": i in LIVE_HUBS, "main_hub": i == HOME_BASE, "partner_hub": phub.get(i),
                     "guide": i in SG.GUIDES, "visits": counts.get(i, 0)})
     return sorted(out, key=lambda x: (not x["main_hub"], not x["guide"], not x["hub"], -x["visits"], x["icao"]))
 
@@ -2680,7 +2691,9 @@ def checkride_mission(pilot_id, mission_id, origin=None, aircraft=None, _career=
         # the pilot's airport if its runway suits the type, otherwise the nearest PAC hub that does
         start = here if ((A.get(here, {}).get("rwy_ft") or 0) >= min_rwy and not _cz.restricted_airport(here, st)) else min(
             (h for h in DELIVERY_HUBS_LIST if (A.get(h, {}).get("rwy_ft") or 0) >= min_rwy and h in A and not _cz.restricted_airport(h, st)),
-            key=lambda h: C["gc_distance_nm"](A[here]["lat"], A[here]["lon"], A[h]["lat"], A[h]["lon"]) if here in A else 0)
+            key=lambda h: C["gc_distance_nm"](A[here]["lat"], A[here]["lon"], A[h]["lat"], A[h]["lon"]) if here in A else 0, default=None)
+        if not start:
+            return None
         o = A[start]
         ck_key = (start, min_rwy, bool(aircraft), len(A))
         cands = _CK_CANDS.get(ck_key)
@@ -2722,7 +2735,7 @@ def grant_rating(con, pilot_id, fam, source, score=None, pirep_id=None):
 
 def note_rating_on_licence(pilot_id, fam, when):
     """The founder's profile holds the license: mark the PAC checkride on the matching type rating."""
-    if pilot_id != (C["settings"]().get("pilot_id") or "PAC0001"):
+    if C.get("identity") or pilot_id != (C["settings"]().get("pilot_id") or "PAC0001"):
         return
     try:
         prof = C["load_profile"](pilot_id)
@@ -3275,7 +3288,7 @@ def va_home():
     return jsonify({"site": site(), "totals": {**tot, "hours": round(tot["hours"], 1), "pilots": pilots,
                                                  "routes": len(C["ROUTES"]), "stations": len(stations), "airframes": len(airframes())},
                     "network_logos": network_logos(),
-                    "recent": recent, "events": active_events(), "featured": featured_routes(), "founder": C["load_profile"](C["settings"]().get("pilot_id") or "PAC0001")})
+                    "recent": recent, "events": active_events(), "featured": featured_routes(), "founder": {} if C.get("identity") else C["load_profile"](C["settings"]().get("pilot_id") or "PAC0001")})
 
 
 @bp.get("/api/va/career")
@@ -3527,12 +3540,13 @@ def next_pilot_id(con):
     up with a new pilot's. While 'Reuse pilot IDs' is on (for testing before going live), PAC fills the lowest free
     number among current pilots instead, so the same test application can be approved again and again."""
     import re as _re
+    prefix = (C.get("identity") or {}).get("flight_prefix", "PAC")
     if C["settings"]().get("reuse_pilot_ids"):
         taken = {int(m.group(1)) for (v,) in con.execute("SELECT id FROM pilots") if (m := _re.search(r"(\d+)$", str(v or "")))}
         n = 1
         while n in taken:
             n += 1
-        return f"PAC{n:04d}"
+        return f"{prefix}{n:04d}"
     highest = 0
     for q in ("SELECT id FROM pilots", "SELECT DISTINCT pilot_id FROM pireps WHERE pilot_id IS NOT NULL",
               "SELECT DISTINCT pilot_id FROM applications WHERE pilot_id IS NOT NULL",
@@ -3541,7 +3555,7 @@ def next_pilot_id(con):
             m = _re.search(r"(\d+)$", str(v or ""))
             if m:
                 highest = max(highest, int(m.group(1)))
-    return f"PAC{highest + 1:04d}"
+    return f"{prefix}{highest + 1:04d}"
 
 
 @bp.post("/api/staff/applications/<int:aid>")
@@ -3561,7 +3575,7 @@ def staff_application(aid):
         new_id = None
         if action == "approve":
             new_id = next_pilot_id(con)
-            hub = a["hub"] if a["hub"] in C["AIRPORTS"] else "KCVG"
+            hub = a["hub"] if a["hub"] in C["AIRPORTS"] else HOME_BASE
             # a new pilot starts at the home base they chose (it used to default to Cincinnati for everyone)
             con.execute("""INSERT INTO pilots (id, name, email, country, discord, simulator, hub, location, joined, status, checkride, transfer_hours, staff)
                 VALUES (?,?,?,?,?,?,?,?,?, 'Active', 'Pending', 0, 0)""",
@@ -3743,6 +3757,16 @@ def enforce_overdue():
             heavy_check.tick(con, now)
     except Exception as e:
         print("AOG tick:", e)
+    if not C.get("identity"):
+        _company_tick(now)
+    _emit_bot(events)
+    with C["db"]() as con:
+        for r in con.execute("SELECT reg, asset_id, ata, description FROM maint WHERE status='open' AND severity='deferred' AND due < ?", (now,)).fetchall():
+            con.execute("UPDATE airframes SET status='Maintenance', note=?, updated=? WHERE reg=? AND asset_id=? AND status='Available'",
+                        (f"Deferred item overdue: ATA {r['ata']:02d} {r['description']}"[:200], now, r["reg"], r["asset_id"]))
+
+
+def _company_tick(now):
     try:
         import fleet_market, ceo
         def _news(title, body):
@@ -3774,11 +3798,6 @@ def enforce_overdue():
             _news(t, b)
     except Exception as e:
         print("Company tick:", e)
-    _emit_bot(events)
-    with C["db"]() as con:
-        for r in con.execute("SELECT reg, asset_id, ata, description FROM maint WHERE status='open' AND severity='deferred' AND due < ?", (now,)).fetchall():
-            con.execute("UPDATE airframes SET status='Maintenance', note=?, updated=? WHERE reg=? AND asset_id=? AND status='Available'",
-                        (f"Deferred item overdue: ATA {r['ata']:02d} {r['description']}"[:200], now, r["reg"], r["asset_id"]))
 
 
 def clear_item(item_id, note="", by=None):
